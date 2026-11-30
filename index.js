@@ -1,9 +1,9 @@
+require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const app = express();
-const port = 3001;
+const port = process.env.PORT || 3000;
 const { log } = require("console");
-require("dotenv").config();
 const adminRoutes = require("./routes/admin/index.route");
 const clientRoutes = require("./routes/client/index.route");
 const variableConfig = require("./config/variable");
