@@ -17,6 +17,11 @@ mixin product-item(item)
     .inner-content
       h3.inner-title
         a(href=`/tour/detail/${item.slug}`) #{item.name}
+      .inner-rating(style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px;")
+        span(style="color: #F59E0B; font-weight: 700; display: inline-flex; align-items: center; gap: 3px;")
+          i.fa-solid.fa-star(style="font-size: 12px;")
+          | #{item.ratingAverage ? item.ratingAverage.toFixed(1) : "5.0"}
+        span(style="color: #94A3B8; font-size: 12px;") (#{item.ratingQuantity || 0} đánh giá)
       .inner-prices
         if(discount > 0)
           .inner-price-old

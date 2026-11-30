@@ -102,6 +102,10 @@ module.exports.createOrder = async (req, res) => {
         // trạng thái đơn hàng
         req.body.status = "initial";
         
+        if (res.locals.user) {
+            req.body.userId = res.locals.user.id;
+        }
+        
         const newRecord = new Order(req.body);
         await newRecord.save();
 

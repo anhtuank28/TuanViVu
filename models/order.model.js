@@ -2,6 +2,10 @@ const mongoose=require("mongoose");
 const schema=new mongoose.Schema(
     {
         orderCode:String,
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        },
         fullName:String,
         phone:String,
         note:String,

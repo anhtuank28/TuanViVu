@@ -38,6 +38,14 @@ const schema = new mongoose.Schema(
             type: Boolean,
             default: false
         },
+        ratingAverage: {
+            type: Number,
+            default: 5.0
+        },
+        ratingQuantity: {
+            type: Number,
+            default: 0
+        },
         deleted: {
             type: Boolean,
             default: false

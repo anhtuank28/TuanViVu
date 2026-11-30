@@ -37,6 +37,14 @@ html(lang="vi")
       href="/assets/css/terms-privacy-policy.css"
       rel="stylesheet"
       )
+    //- link(
+    //-   href="/assets/css/chatbot.css"
+    //-   rel="stylesheet"
+    //-   )
+    link(
+      href="/assets/css/review.css"
+      rel="stylesheet"
+      )
     block head
   body
     - if (messages.success)
@@ -59,6 +67,7 @@ html(lang="vi")
     block main
     include ../partials/footer.pug
     include ../partials/box-contact.pug
+    //- include ../partials/chatbot.pug
 
 
     script(src="https://unpkg.com/aos@2.3.1/dist/aos.js")
@@ -67,3 +76,6 @@ html(lang="vi")
     script(src="https://cdn.jsdelivr.net/npm/just-validate@4.3.0/dist/just-validate.production.min.js")
     script(src="https://cdn.jsdelivr.net/npm/sweetalert2@11")
     script(src="/assets/js/script.js")
+    script(src="/assets/js/review.js")
+    //- script(src="/assets/js/chatbot.js")
+    block scripts

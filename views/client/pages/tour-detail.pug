@@ -47,6 +47,130 @@ block main
                     .inner-content !{item.description}
               else
                 p Lịch trình đang được cập nhật...
+
+          //- Khối Đánh giá & Nhận xét Tour
+          .box-tour-reviews
+            .reviews-main-title
+              h3
+                i.fa-solid.fa-star
+                span Đánh Giá &amp; Nhận Xét Tour
+              span.reviews-badge-count #{totalReviews || 0} đánh giá
+
+            //- 1. Tổng quan Rating
+            .reviews-overview
+              .overview-score
+                .score-big
+                  | #{tourDetail.ratingAverage ? tourDetail.ratingAverage.toFixed(1) : "5.0"}
+                  span /5
+                .score-stars
+                  - const avgStars = Math.round(tourDetail.ratingAverage || 5);
+                  - for (let i = 1; i <= 5; i++)
+                    if i <= avgStars
+                      i.fa-solid.fa-star
+                    else
+                      i.fa-solid.fa-star.empty
+                .score-sub #{totalReviews || 0} lượt đánh giá thực tế
+              
+              .overview-bars
+                - for (let s = 5; s >= 1; s--)
+                  .bar-row
+                    .bar-label
+                      span #{s}
+                      i.fa-solid.fa-star
+                    .bar-track
+                      .bar-fill(style=`width: ${ratingPercentages && ratingPercentages[s] ? ratingPercentages[s] : 0}%`)
+                    .bar-percent #{ratingPercentages && ratingPercentages[s] ? ratingPercentages[s] : 0}%
+                    .bar-count (#{ratingCounts && ratingCounts[s] ? ratingCounts[s] : 0})
+
+            //- 2. Form gửi đánh giá
+            if user
+              .review-form-container
+                .form-header
+                  h4 #{userReview ? "Cập nhật đánh giá của bạn" : "Chia sẻ cảm nhận về chuyến đi"}
+                  p Nhận xét của bạn sẽ giúp những du khách khác có thêm góc nhìn khách quan!
+                form#formReviewTour(data-tour-id=tourDetail.id)
+                  .star-rating-select
+                    label.form-label Chọn số sao:
+                    .stars-wrap#reviewStarsSelect
+                      - const currentRating = userReview ? userReview.rating : 5;
+                      - for (let star = 1; star <= 5; star++)
+                        i.fa-solid.fa-star.star-item(
+                          class=star <= currentRating ? "selected" : ""
+                          data-value=star
+                          title=`${star} sao`
+                        )
+                    input#reviewRatingInput(type="hidden" name="rating" value=currentRating)
+                    span.rating-hint#reviewRatingHint 5 sao - Tuyệt vời!
+
+                  .review-form-group
+                    label(for="reviewComment") Nội dung nhận xét:
+                    textarea.review-textarea#reviewComment(
+                      name="comment" 
+                      placeholder="Hãy chia sẻ những trải nghiệm đáng nhớ của bạn về hướng dẫn viên, phương tiện, khách sạn hoặc lịch trình..." 
+                      rows="4" 
+                      required
+                    ) #{userReview ? userReview.comment : ""}
+
+                  .review-upload-wrap
+                    label.upload-trigger-btn(for="reviewImagesInput")
+                      i.fa-solid.fa-camera
+                      span Thêm ảnh thực tế (tối đa 5 ảnh)
+                    input#reviewImagesInput(type="file" name="images" multiple accept="image/*" style="display: none;")
+                    .review-image-previews#reviewImagePreviews
+
+                  button.btn-submit-review#btnSubmitReview(type="submit")
+                    i.fa-solid.fa-paper-plane
+                    span #{userReview ? "Cập nhật đánh giá" : "Gửi đánh giá ngay"}
+            else
+              .review-notice-box
+                .notice-content
+                  .notice-icon
+                    i.fa-solid.fa-user-lock
+                  .notice-text
+                    h5 Đăng nhập để gửi đánh giá
+                    p Hãy đăng nhập để cùng chia sẻ nhận xét và trải nghiệm của bạn về chuyến đi này!
+                .notice-action
+                  a(href="/auth/login") Đăng nhập ngay
+
+            //- 3. Danh sách đánh giá
+            if reviews && reviews.length > 0
+              .reviews-list
+                each review in reviews
+                  .review-card
+                    .review-card-header
+                      .review-user-info
+                        .review-user-avatar
+                          if review.userId && review.userId.avatar
+                            img(src=review.userId.avatar alt=review.userId.fullName)
+                          else
+                            span #{review.userId && review.userId.fullName ? review.userId.fullName.charAt(0) : "U"}
+                        .review-user-meta
+                          .review-user-name
+                            span #{review.userId ? review.userId.fullName : "Khách hàng TuanViVu"}
+                            if review.orderId
+                              span.badge-verified-buyer
+                                i.fa-solid.fa-circle-check
+                                | Đã trải nghiệm tour
+                          span.review-date #{review.createdAtFormat}
+                      .review-stars
+                        - for (let i = 1; i <= 5; i++)
+                          if i <= review.rating
+                            i.fa-solid.fa-star
+                          else
+                            i.fa-solid.fa-star.empty
+                    .review-comment
+                      p #{review.comment}
+                    if review.images && review.images.length > 0
+                      .review-gallery
+                        each img in review.images
+                          .review-gallery-item
+                            img(src=img alt="Ảnh trải nghiệm thực tế" loading="lazy")
+            else
+              .reviews-empty-state
+                .empty-icon
+                  i.fa-regular.fa-comments
+                h4 Chưa có đánh giá nào cho chuyến đi này
+                p Hãy là một trong những du khách đầu tiên trải nghiệm và chia sẻ cảm nhận của bạn!
         .inner-right
           .box-tour-detail
             .inner-title-main Chuyến Đi Của Bạn
@@ -60,12 +184,10 @@ block main
                 .inner-title #{tourDetail.name}
                 .inner-rating
                   .inner-stars
-                    i.fa-solid.fa-star
-                    i.fa-solid.fa-star
-                    i.fa-solid.fa-star
-                    i.fa-solid.fa-star
-                    i.fa-solid.fa-star
-                  .inner-number 500 lượt đánh giá
+                    - const avgScore = Math.round(tourDetail.ratingAverage || 5);
+                    - for (let i = 1; i <= 5; i++)
+                      i.fa-solid.fa-star(style=i <= avgScore ? "color: #F59E0B;" : "color: #CBD5E1;")
+                  .inner-number #{totalReviews || 0} lượt đánh giá
             .inner-meta
               //- .inner-item
               //-   i.fa-solid.fa-ticket-simple
