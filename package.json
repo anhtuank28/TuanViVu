@@ -29,7 +29,8 @@
   },
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon --inspect index.js"
+    "dev": "nodemon --inspect index.js",
+    "test:chatbot": "node tests/chatbot.test.js"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
