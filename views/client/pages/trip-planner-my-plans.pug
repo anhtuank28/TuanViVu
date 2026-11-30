@@ -1,0 +1,101 @@
+extends ../layouts/default.pug
+
+block head
+  link(href="/assets/css/trip-planner.css" rel="stylesheet")
+
+block main
+  .tp-page
+    .tp-hero-banner
+      .container
+        .tp-hero-inner
+          div
+            .tp-hero-eyebrow
+              i.fa-solid.fa-bookmark
+              span Bộ sưu tập cá nhân
+            h1.tp-hero-title Lịch Trình Đã Lưu Của Tôi
+            p.tp-hero-subtitle Xem lại, chia sẻ liên kết cho bạn đồng hành hoặc xuất bản in PDF các hành trình bạn đã thiết kế.
+          div
+            a.tp-hero-nav-btn(href="/trip-planner")
+              i.fa-solid.fa-plus
+              span Thiết kế lịch trình mới
+
+    .container.tp-main-shell
+      if plans && plans.length > 0
+        .tp-my-grid
+          each plan in plans
+            .tp-surface.tp-my-card(data-plan-card=plan._id.toString())
+              div
+                div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px;")
+                  span.tp-badge.tp-badge--sky #{plan.shareCode}
+                  span(style="font-size: 12px; color: #64748B;") #{plan.createdAtFormat}
+                h3(style="margin: 0 0 8px; font-size: 17px; font-weight: 700; color: #0F172A; line-height: 1.4;")
+                  | #{plan.planData && plan.planData.title ? plan.planData.title : "Lịch trình du lịch"}
+                p(style="margin: 0 0 14px; font-size: 13.5px; color: #475569; line-height: 1.55;")
+                  | #{plan.planData && plan.planData.summary ? plan.planData.summary : ""}
+                .tp-meta-strip(style="font-size: 12.5px; gap: 12px;")
+                  span
+                    i.fa-regular.fa-calendar
+                    | #{plan.preferences ? plan.preferences.days : 3} ngày
+                  span
+                    i.fa-solid.fa-wallet
+                    | #{(plan.preferences && plan.preferences.budget ? plan.preferences.budget : 0).toLocaleString("vi-VN")} đ
+                  span
+                    i.fa-solid.fa-user-group
+                    | #{plan.preferences ? plan.preferences.adults : 2} NL
+              div(style="display: flex; gap: 8px; padding-top: 14px; border-top: 1px solid #F1F5F9;")
+                a.tp-btn-solid(href=`/trip-planner/plan/${plan.shareCode}` style="flex: 1; justify-content: center;")
+                  i.fa-regular.fa-eye
+                  | Xem chi tiết
+                button.tp-btn-outline(type="button" data-delete-plan=plan._id.toString() style="color: #DC2626; border-color: #FECACA;")
+                  i.fa-regular.fa-trash-can
+      else
+        .tp-surface(style="text-align: center; padding: 56px 24px;")
+          div(style="width: 64px; height: 64px; border-radius: 50%; background: #F0F9FF; color: #0284C7; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 16px;")
+            i.fa-regular.fa-folder-open
+          h3(style="margin: 0 0 8px; font-size: 20px; color: #0F172A;") Bạn chưa có lịch trình nào được lưu
+          p(style="margin: 0 auto 22px; max-width: 420px; font-size: 14.5px; color: #64748B; line-height: 1.6;") Hãy trải nghiệm công cụ thiết kế lịch trình thông minh để lên kế hoạch cho chuyến đi tiếp theo của bạn.
+          a.tp-btn-solid(href="/trip-planner" style="padding: 12px 22px; font-size: 14px;")
+            i.fa-solid.fa-wand-magic-sparkles
+            | Tạo lịch trình đầu tiên
+
+block scripts
+  script.
+    document.querySelectorAll("[data-delete-plan]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-delete-plan");
+        const confirmed = window.Swal
+          ? (await Swal.fire({
+              icon: "warning",
+              title: "Xóa lịch trình này?",
+              text: "Liên kết chia sẻ sẽ không còn truy cập được nữa.",
+              showCancelButton: true,
+              confirmButtonText: "Xóa",
+              cancelButtonText: "Hủy",
+              confirmButtonColor: "#DC2626"
+            })).isConfirmed
+          : confirm("Bạn có chắc muốn xóa lịch trình này?");
+
+        if (!confirmed) return;
+
+        try {
+          const res = await fetch(`/trip-planner/${id}`, {
+            method: "DELETE",
+            headers: { "Accept": "application/json" }
+          });
+          const data = await res.json();
+          if (data.code === "success") {
+            const card = document.querySelector(`[data-plan-card='${id}']`);
+            if (card) card.remove();
+            if (window.Swal) {
+              Swal.fire({ icon: "success", title: "Đã xóa!", timer: 1500, showConfirmButton: false });
+            }
+          } else {
+            throw new Error(data.message);
+          }
+        } catch (err) {
+          if (window.Swal) {
+            Swal.fire({ icon: "error", title: "Lỗi", text: err.message || "Không thể xóa." });
+          }
+        }
+      });
+    });
