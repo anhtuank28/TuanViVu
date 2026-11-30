@@ -24,10 +24,10 @@ module.exports.verityToken= async (req,res,next)=>{
             return;
         }
 
-        const role=await Role.findOne({
+        const role = exitsAccount.role ? await Role.findOne({
             _id: exitsAccount.role
-        })
-        exitsAccount.roleName=role.name;
+        }) : null;
+        exitsAccount.roleName = role ? role.name : "Quản trị viên";
     
 
         const SettingwebsiteInfo = require('../../models/setting-website-model');
@@ -37,7 +37,7 @@ module.exports.verityToken= async (req,res,next)=>{
         res.locals.account=exitsAccount;//để trong các file pug có thể dùng được exitsAccount
         res.locals.settingWebsiteInfo = settingWebsiteInfo;
         
-        res.locals.permissions=role.permissions;
+        res.locals.permissions = role ? role.permissions : [];
         
         next();
     }catch(error){

@@ -173,81 +173,153 @@ module.exports.forgotPassword = async (req, res) => {
   });
 };
 module.exports.otpPassword = async (req, res) => {
+  const email = req.query.email || "";
   res.render("admin/pages/otp-password", {
-    pageTitle: "Mã OTP",
+    pageTitle: "Nhập mã OTP",
+    email: email,
   });
 };
 
 module.exports.otpPasswordPost = async (req, res) => {
-  const {otp,email}=req.body;
+  try {
+    const { otp, email } = req.body;
 
-  //kiểm tra có tông tại bản ghi trong forgotPassword
-  const existRecord = await forgotPassword.findOne({
-    otp:otp,
-    email:email
+    if (!email) {
+      return res.json({
+        code: "error",
+        message: "Thiếu thông tin email. Vui lòng thực hiện lại yêu cầu quên mật khẩu!",
+      });
+    }
+
+    // Kiểm tra có tồn tại bản ghi trong forgotPassword
+    const existRecord = await forgotPassword.findOne({
+      otp: otp,
+      email: email,
+    });
+
+    if (!existRecord) {
+      return res.json({
+        code: "error",
+        message: "Mã OTP không chính xác hoặc đã hết hiệu lực!",
+      });
+    }
+
+    // Tìm thông tin của user trong Account Admin
+    const account = await AccountAdmin.findOne({
+      email: email,
+    });
+
+    if (!account) {
+      return res.json({
+        code: "error",
+        message: "Không tìm thấy tài khoản tương ứng với email này!",
+      });
+    }
+
+    // Xóa bản ghi OTP sau khi đã xác thực thành công để không bị dùng lại
+    await forgotPassword.deleteOne({ _id: existRecord._id });
+
+    // Tạo JWT
+    const token = jwt.sign(
+      { 
+        id: account.id,
+        email: account.email,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "1d",
+      } 
+    );
+
+    // Lưu token vào cookie
+    res.cookie("token", token, {
+      maxAge: 24 * 60 * 60 * 1000,
+      httpOnly: true,
+      sameSite: "strict",
+    });
+
+    return res.json({
+      code: "success",
+      message: "Xác thực OTP thành công",
+      token: token,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.json({
+      code: "error",
+      message: "Lỗi hệ thống khi xác thực OTP",
+    });
   }
-  )
-
-  if(!existRecord){
-    res.json({
-      code:"error",
-      message:'Mã OTP không chính xác'
-    })
-    return;
-  }
-  //Tìm thông tin của user trong Account Admin
-  const account=await AccountAdmin.findOne({
-    email:email
-  })
-  //Tạo JWT
-  const token=jwt.sign(
-    { 
-      id: account.id,
-      email:account.email
-    },
-    process.env.JWT_SECRET, //chuổi mã bảo mật
-    {
-      expiresIn:  '1d' //token co thoi han 1 ngay
-    } 
-  )
-
-  //lưu token vào cookie
-  res.cookie("token",token,{
-    maxAge: 24*60*60*1000, //token co hieu luc trong 1 ngay
-    httpOnly:true,
-    sameSite:"strict"
-  })
-
-
-  res.json({
-    code:"success",
-    message:"Xác thực OTP thành công"
-  })
 };
 
 module.exports.resetPassword = async (req, res) => {
   res.render("admin/pages/reset-password", {
-    pageTitle: "đổi mật khẩu",
+    pageTitle: "Đổi mật khẩu",
   });
 };
 
 module.exports.resetPasswordPost = async (req, res) => {
-  const {password}=req.body;
+  try {
+    const { password, token: bodyToken } = req.body;
+    const token = req.cookies.token || (req.headers.authorization && req.headers.authorization.replace("Bearer ", "")) || bodyToken;
 
-  const salt = await bcrypt.genSalt(10);
-  const hashPassword=await bcrypt.hash(password,salt);
+    if (!token) {
+      return res.json({
+        code: "error",
+        message: "Phiên đổi mật khẩu đã hết hạn. Vui lòng thực hiện lại từ bước Quên mật khẩu!",
+      });
+    }
 
-  await AccountAdmin.updateOne({
-    _id: req.account.id
-  },{
-    password:hashPassword
-  })
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (jwtErr) {
+      return res.json({
+        code: "error",
+        message: "Mã xác thực không hợp lệ hoặc đã hết hạn!",
+      });
+    }
 
-  res.json({
-    code:"success",
-    message:"Đổi mật khẩu thành công"
-  })
+    const { id, email } = decoded;
 
+    let account = null;
+    if (id) {
+      account = await AccountAdmin.findOne({ _id: id, deleted: false });
+    }
+    if (!account && email) {
+      account = await AccountAdmin.findOne({ email: email, deleted: false });
+    }
+
+    if (!account) {
+      return res.json({
+        code: "error",
+        message: "Không tìm thấy tài khoản quản trị trong hệ thống!",
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashPassword = await bcrypt.hash(password, salt);
+
+    await AccountAdmin.updateOne({
+      _id: account._id,
+    }, {
+      password: hashPassword,
+    });
+
+    // Xóa cookie token phiên đổi mật khẩu
+    res.clearCookie("token");
+
+    return res.json({
+      code: "success",
+      message: "Đổi mật khẩu thành công",
+    });
+  } catch (error) {
+    console.error(error);
+    return res.json({
+      code: "error",
+      message: "Lỗi hệ thống khi đổi mật khẩu",
+    });
+  }
 };
 
 module.exports.logoutPost=async(req,res)=>{

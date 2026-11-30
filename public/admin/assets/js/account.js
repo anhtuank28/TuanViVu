@@ -224,10 +224,17 @@ if (otpPasswordForm) {
       },
     ])
     .onSuccess((event) => {
-      const otp = event.target.otp.value;
+      const otp = event.target.otp.value.trim();
 
+      const inputEmail = event.target.email ? event.target.email.value.trim() : "";
       const urlParams = new URLSearchParams(window.location.search);
-      const email = urlParams.get("email");
+      const email = inputEmail || urlParams.get("email");
+
+      if (!email) {
+        alert("Không tìm thấy thông tin email. Vui lòng thực hiện lại từ bước Quên mật khẩu!");
+        window.location.href = `/${pathAdmin}/account/forgot-password`;
+        return;
+      }
 
       const dataFinal = {
         otp: otp,
@@ -248,8 +255,15 @@ if (otpPasswordForm) {
           }
 
           if (data.code == "success") {
+            if (data.token) {
+              sessionStorage.setItem("resetToken", data.token);
+            }
+            alert("Xác thực mã OTP thành công! Vui lòng đặt mật khẩu mới.");
             window.location.href = `/${pathAdmin}/account/reset-password`;
           }
+        })
+        .catch(() => {
+          alert("Có lỗi xảy ra, vui lòng thử lại sau!");
         });
     });
 }
@@ -302,15 +316,18 @@ if (resetPasswordForm) {
     ])
     .onSuccess((event) => {
       const password = event.target.password.value;
+      const resetToken = sessionStorage.getItem("resetToken");
 
       const dataFinal = {
         password: password,
+        token: resetToken || "",
       };
 
       fetch(`/${pathAdmin}/account/reset-password`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(resetToken ? { "Authorization": `Bearer ${resetToken}` } : {})
         },
         body: JSON.stringify(dataFinal),
       })
@@ -321,8 +338,14 @@ if (resetPasswordForm) {
           }
 
           if (data.code == "success") {
-            window.location.href = `/${pathAdmin}/dashboard`;
+            sessionStorage.removeItem("resetToken");
+            alert("Đổi mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.");
+            window.location.href = `/${pathAdmin}/account/login`;
           }
+        })
+        .catch((error) => {
+          console.error(error);
+          alert("Có lỗi xảy ra khi đổi mật khẩu!");
         });
     });
 }

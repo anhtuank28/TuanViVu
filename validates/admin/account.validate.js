@@ -143,14 +143,15 @@ module.exports.resetPasswordPost=(req,res,next)=>{
         }
         return value;
       })
-      .message({
+      .messages({
         "string.empty": "Vui lòng nhập mật khẩu",
         "string.min": "Mật khẩu phải có ít nhất 8 ký tự",
         "password.uppercase": "Mật khẩu phải chứa ít nhất 1 chữ in hoa",
         "password.lowercase": "Mật khẩu phải chứa ít nhất 1 chữ cái thường",
         "password.number": "Mật khẩu phải chứa ít nhất một chữ số!",
         "password.special": "Mật khẩu phải chứa ít nhất 1 kí tự đặc biệt",
-      })
+      }),
+     token: Joi.string().allow("").optional()
   });
   const { error } = schema.validate(req.body);
   if (error) {
