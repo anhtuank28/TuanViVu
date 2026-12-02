@@ -1,11 +1,23 @@
+const moment = require("moment");
 const Tour = require("../../models/tour.model");
 const Category = require("../../models/category.model");
 
+const formatTourDates = (tours = []) => {
+  tours.forEach((item) => {
+    if (item.departureDate) {
+      item.departureDateFormat = moment(item.departureDate).format("DD/MM/YYYY");
+    }
+  });
+  return tours;
+};
+
 module.exports.home = async (req, res) => {
   try {
-    const featuredTours = await Tour.find({ deleted: false, status: "active", isFeatured: true })
+    const featuredTours = formatTourDates(
+      await Tour.find({ deleted: false, status: "active", isFeatured: true })
         .sort({ position: "desc" })
-        .limit(4);
+        .limit(4)
+    );
 
     const getToursByParentCategoryName = async (parentName) => {
       const parentCat = await Category.findOne({ name: parentName, deleted: false, status: "active" });
@@ -21,7 +33,7 @@ module.exports.home = async (req, res) => {
         isFeatured: true
       }).limit(4);
 
-      return tours;
+      return formatTourDates(tours);
     };
 
     const domesticTours = await getToursByParentCategoryName("Tour Trong Nước");
