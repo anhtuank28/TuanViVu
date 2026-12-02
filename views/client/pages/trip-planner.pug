@@ -5,69 +5,67 @@ block head
 
 block main
   .tp-page
-    // Photographic Editorial Hero
-    .tp-hero-banner
+    // Light & Airy Header Band
+    .tp-topbar
       .container
-        .tp-hero-inner
+        .tp-topbar-row
           div
-            .tp-hero-eyebrow
+            .tp-eyebrow
               i.fa-solid.fa-compass
-              span TuanViVu Smart Itinerary
-            h1.tp-hero-title Lập Lịch Trình Du Lịch Theo Cách Của Bạn
-            p.tp-hero-subtitle
-              | Chọn điểm đến, ngân sách và nhịp độ yêu thích. Hệ thống tự động ghép nối tour đang mở bán, dự trù chi phí minh bạch và sắp xếp lịch trình chi tiết từng ngày.
+              span TuanViVu · Trợ lý hành trình
+            h1.tp-page-title Lập Lịch Trình Du Lịch
+            p.tp-page-subtitle
+              | Chọn điểm đến, số ngày và ngân sách — hệ thống gợi ý lịch trình từng ngày kèm tour phù hợp.
           div
             if user
-              a.tp-hero-nav-btn(href="/trip-planner/my-plans")
+              a.tp-nav-pill(href="/trip-planner/my-plans")
                 i.fa-regular.fa-bookmark
                 span Lịch trình đã lưu
             else
-              a.tp-hero-nav-btn(href="/auth/login")
+              a.tp-nav-pill(href="/auth/login")
                 i.fa-regular.fa-user
                 span Đăng nhập để lưu
 
-    // Floating Shell
-    .container.tp-main-shell
-      // Quick Inspiration Strip
-      .tp-presets-bar
-        span.tp-presets-title
-          i.fa-solid.fa-bolt
-          | Gợi ý nhanh
-        .tp-presets-scroll
-          button.tp-preset-pill(
-            type="button"
-            data-preset='{"destination":"Phú Quốc","days":3,"budget":18000000,"adults":2,"children":1,"pace":"relaxed","styles":["bien-dao","gia-dinh","nghi-duong"],"note":"Ưu tiên có Safari hoặc vui chơi cho bé"}'
-          )
-            i.fa-solid.fa-umbrella-beach
-            | Phú Quốc 3N2Đ gia đình · 18tr
-          button.tp-preset-pill(
-            type="button"
-            data-preset='{"destination":"Sapa","days":3,"budget":8000000,"adults":2,"children":0,"pace":"balanced","styles":["kham-pha","cap-doi","am-thuc"],"note":"Muốn chinh phục Fansipan và thưởng thức đồ nướng"}'
-          )
-            i.fa-solid.fa-mountain-sun
-            | Sapa 3N2Đ cặp đôi · 8tr
-          button.tp-preset-pill(
-            type="button"
-            data-preset='{"destination":"Đà Nẵng - Hội An","days":4,"budget":14000000,"adults":2,"children":0,"pace":"balanced","styles":["van-hoa","bien-dao","am-thuc"],"note":"Thích đi Bà Nà Hills và thả đèn hoa đăng"}'
-          )
-            i.fa-solid.fa-torii-gate
-            | Đà Nẵng - Hội An 4N3Đ · 14tr
-          button.tp-preset-pill(
-            type="button"
-            data-preset='{"destination":"AI gợi ý điểm đến phù hợp","days":2,"budget":9000000,"adults":2,"children":0,"pace":"relaxed","styles":["nghi-duong"],"note":"Muốn đi ngắn ngày cuối tuần, ưu tiên thư giãn"}'
-          )
-            i.fa-solid.fa-spa
-            | Cuối tuần thư giãn · 9tr
+        .tp-presets-row
+          span.tp-presets-label
+            i.fa-solid.fa-bolt
+            | Mẫu nhanh:
+          .tp-presets-scroll
+            button.tp-preset-pill(
+              type="button"
+              data-preset='{"destination":"Phú Quốc","days":3,"budget":18000000,"adults":2,"children":1,"pace":"relaxed","styles":["bien-dao","gia-dinh","nghi-duong"],"note":"Ưu tiên có Safari hoặc vui chơi cho bé"}'
+            )
+              i.fa-solid.fa-umbrella-beach
+              | Phú Quốc 3N2Đ · 18tr
+            button.tp-preset-pill(
+              type="button"
+              data-preset='{"destination":"Sapa","days":3,"budget":8000000,"adults":2,"children":0,"pace":"balanced","styles":["kham-pha","cap-doi","am-thuc"],"note":"Muốn chinh phục Fansipan và thưởng thức đồ nướng"}'
+            )
+              i.fa-solid.fa-mountain-sun
+              | Sapa 3N2Đ · 8tr
+            button.tp-preset-pill(
+              type="button"
+              data-preset='{"destination":"Đà Nẵng - Hội An","days":4,"budget":14000000,"adults":2,"children":0,"pace":"balanced","styles":["van-hoa","bien-dao","am-thuc"],"note":"Thích đi Bà Nà Hills và thả đèn hoa đăng"}'
+            )
+              i.fa-solid.fa-torii-gate
+              | Đà Nẵng - Hội An 4N3Đ · 14tr
+            button.tp-preset-pill(
+              type="button"
+              data-preset='{"destination":"AI gợi ý điểm đến phù hợp","days":2,"budget":9000000,"adults":2,"children":0,"pace":"relaxed","styles":["nghi-duong"],"note":"Muốn đi ngắn ngày cuối tuần, ưu tiên thư giãn"}'
+            )
+              i.fa-solid.fa-spa
+              | Cuối tuần thư giãn · 9tr
 
-      // Main 2-Column Workspace
+    // Clean 2-Column Workspace
+    .container
       .tp-workspace
-        // Left Sticky Rail
+        // Left Compact Sidebar
         aside.tp-sidebar
           .tp-surface
             .tp-section-heading
               h2
                 i.fa-solid.fa-sliders
-                | Thiết lập chuyến đi
+                | Thông tin chuyến đi
             form#trip-planner-form
               // Departure City
               .tp-field
@@ -88,14 +86,14 @@ block main
                   input#tp-destination.tp-control(
                     type="text"
                     name="destination"
-                    placeholder="VD: Phú Quốc, Đà Nẵng... (hoặc để trống)"
+                    placeholder="VD: Phú Quốc, Đà Nẵng..."
                   )
                 if destinationSuggestions && destinationSuggestions.length > 0
                   .tp-chip-row
-                    each dest in destinationSuggestions.slice(0, 6)
+                    each dest in destinationSuggestions.slice(0, 4)
                       button.tp-mini-chip(type="button" data-dest-chip=dest) #{dest}
 
-              // Tactile Steppers (Days, Adults, Children)
+              // Steppers (Days, Adults, Children)
               .tp-stepper-grid
                 .tp-stepper-box
                   span.tp-stepper-box__label Số ngày
@@ -121,7 +119,7 @@ block main
                     button.tp-step-btn(type="button" data-step-target="children" data-step-delta="1" aria-label="Tăng trẻ em") +
                   input#tp-children(type="hidden" name="children" value="0" min="0" max="30")
 
-              // Visual Budget Range Slider
+              // Budget Slider
               .tp-field
                 .tp-field-label
                   span Ngân sách dự kiến
@@ -139,129 +137,115 @@ block main
                   button.tp-mini-chip.active(type="button" data-budget-chip="10000000") 10tr
                   button.tp-mini-chip(type="button" data-budget-chip="15000000") 15tr
                   button.tp-mini-chip(type="button" data-budget-chip="25000000") 25tr
-                  button.tp-mini-chip(type="button" data-budget-chip="40000000") 40tr
 
-              // Styles
-              .tp-field
-                label.tp-field-label Phong cách trải nghiệm
-                .tp-style-tags
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="bien-dao" checked)
-                    span
-                      i.fa-solid.fa-umbrella-beach
-                      | Biển đảo
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="kham-pha")
-                    span
-                      i.fa-solid.fa-mountain
-                      | Khám phá
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="nghi-duong")
-                    span
-                      i.fa-solid.fa-hotel
-                      | Nghỉ dưỡng
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="van-hoa")
-                    span
-                      i.fa-solid.fa-landmark
-                      | Văn hóa
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="am-thuc" checked)
-                    span
-                      i.fa-solid.fa-utensils
-                      | Ẩm thực
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="gia-dinh")
-                    span
-                      i.fa-solid.fa-people-roof
-                      | Gia đình
-                  label.tp-style-tag
-                    input(type="checkbox" name="styles" value="cap-doi")
-                    span
-                      i.fa-solid.fa-heart
-                      | Cặp đôi
+              // Optional Customization (Collapsed by default to keep UI clean)
+              details.tp-advanced-box
+                summary.tp-advanced-toggle
+                  span
+                    i.fa-solid.fa-wand-magic-sparkles(style="color: #0F766E; margin-right: 6px;")
+                    | Tùy chỉnh thêm (Phong cách, Nhịp độ)
+                  i.fa-solid.fa-chevron-down.tp-adv-chev
+                .tp-advanced-content
+                  .tp-field(style="margin-top: 10px;")
+                    label.tp-field-label Phong cách
+                    .tp-style-tags
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="bien-dao" checked)
+                        span
+                          i.fa-solid.fa-umbrella-beach
+                          | Biển đảo
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="kham-pha")
+                        span
+                          i.fa-solid.fa-mountain
+                          | Khám phá
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="nghi-duong")
+                        span
+                          i.fa-solid.fa-hotel
+                          | Nghỉ dưỡng
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="van-hoa")
+                        span
+                          i.fa-solid.fa-landmark
+                          | Văn hóa
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="am-thuc" checked)
+                        span
+                          i.fa-solid.fa-utensils
+                          | Ẩm thực
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="gia-dinh")
+                        span
+                          i.fa-solid.fa-people-roof
+                          | Gia đình
+                      label.tp-style-tag
+                        input(type="checkbox" name="styles" value="cap-doi")
+                        span
+                          i.fa-solid.fa-heart
+                          | Cặp đôi
 
-              // Segmented Pace Control
-              .tp-field
-                label.tp-field-label Nhịp độ chuyến đi
-                .tp-segmented
-                  div
-                    input#pace-relaxed(type="radio" name="pace" value="relaxed")
-                    label(for="pace-relaxed")
-                      i.fa-solid.fa-mug-hot
-                      span Thong thả
-                  div
-                    input#pace-balanced(type="radio" name="pace" value="balanced" checked)
-                    label(for="pace-balanced")
-                      i.fa-solid.fa-scale-balanced
-                      span Cân bằng
-                  div
-                    input#pace-packed(type="radio" name="pace" value="packed")
-                    label(for="pace-packed")
-                      i.fa-solid.fa-person-hiking
-                      span Trọn vẹn
+                  .tp-field
+                    label.tp-field-label Nhịp độ chuyến đi
+                    .tp-segmented
+                      div
+                        input#pace-relaxed(type="radio" name="pace" value="relaxed")
+                        label(for="pace-relaxed") Thong thả
+                      div
+                        input#pace-balanced(type="radio" name="pace" value="balanced" checked)
+                        label(for="pace-balanced") Cân bằng
+                      div
+                        input#pace-packed(type="radio" name="pace" value="packed")
+                        label(for="pace-packed") Trọn vẹn
 
-              // Notes
-              .tp-field
-                label.tp-field-label(for="tp-note") Ghi chú riêng (tùy chọn)
-                textarea#tp-note.tp-control.tp-control--plain.tp-textarea(
-                  name="note"
-                  placeholder="VD: Có người lớn tuổi ít đi bộ, muốn ăn hải sản tươi, ưu tiên khách sạn gần biển..."
-                )
+                  .tp-field(style="margin-bottom: 0;")
+                    label.tp-field-label(for="tp-note") Ghi chú riêng
+                    textarea#tp-note.tp-control.tp-control--plain.tp-textarea(
+                      name="note"
+                      placeholder="VD: Có người lớn tuổi, thích hải sản..."
+                    )
 
               button#tp-submit-btn.tp-cta-submit(type="submit")
                 i.fa-solid.fa-wand-magic-sparkles
-                span Thiết Kế Lịch Trình Ngay
+                span Tạo Lịch Trình Ngay
 
-            // Recent History
+            // Compact Recent History
             .tp-history-block
-              div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;")
+              div(style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;")
                 span.tp-field-label(style="margin: 0;")
-                  i.fa-solid.fa-clock-rotate-left(style="color: #64748B; margin-right: 6px;")
-                  | Lịch trình gần đây
+                  i.fa-solid.fa-clock-rotate-left(style="color: #78716C; margin-right: 5px;")
+                  | Gần đây
                 if user
-                  a(href="/trip-planner/my-plans" style="font-size: 12px; color: #0284C7; font-weight: 600;") Xem tất cả
+                  a(href="/trip-planner/my-plans" style="font-size: 12px; color: #0F766E; font-weight: 600;") Xem tất cả
               #tp-local-recent-list
               if recentPlans && recentPlans.length > 0
-                div(style="margin-top: 10px;")
-                  span(style="font-size: 11.5px; color: #64748B; display: block; margin-bottom: 6px;") Đã lưu trong tài khoản:
-                  each rp in recentPlans
-                    a.tp-history-link(href=`/trip-planner/plan/${rp.shareCode}`)
-                      span(style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;") #{rp.planData && rp.planData.title ? rp.planData.title : rp.shareCode}
-                      span(style="font-size: 11.5px; color: #64748B;") #{rp.createdAtFormat}
+                div(style="margin-top: 8px;")
+                  each rp in recentPlans.slice(0, 3)
+                    a.tp-history-link(href=`/trip-planner/plan/${rp.shareCode}` data-server-share-code=rp.shareCode)
+                      span(style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;") #{rp.planData && rp.planData.title ? rp.planData.title : rp.shareCode}
+                      span(style="font-size: 11px; color: #78716C;") #{rp.createdAtFormat}
 
         // Right Workspace Result Panel
         section#tp-result-panel
           .tp-surface.tp-welcome-card
-            .tp-welcome-top
-              .tp-welcome-copy
-                .tp-welcome-tag
-                  i.fa-solid.fa-wand-magic-sparkles
-                  | Trợ lý thiết kế hành trình
-                h3 Biến ý tưởng du lịch thành lịch trình hoàn chỉnh trong 10 giây
-                p
-                  | Không cần tự dò từng tour và cộng nhẩm chi phí. TuanViVu kết hợp dữ liệu tour thật cùng AI để đề xuất phương án hợp lý nhất với ngân sách của bạn.
-                .tp-welcome-steps
-                  .tp-welcome-step
-                    span.tp-welcome-step__num 1
-                    div
-                      strong Đối chiếu Tour thật & chỗ trống
-                      span Tự động rà soát giá, điểm khởi hành và đánh giá thực tế từ khách hàng.
-                  .tp-welcome-step
-                    span.tp-welcome-step__num 2
-                    div
-                      strong Phân bổ chi phí minh bạch
-                      span Tách rõ tiền tour trọn gói, ăn uống tự túc, vé tham quan và dự phòng.
-                  .tp-welcome-step
-                    span.tp-welcome-step__num 3
-                    div
-                      strong Đặt tour & xuất PDF một chạm
-                      span Thêm thẳng tour vào giỏ hàng, chia sẻ link cho nhóm hoặc lưu file PDF.
-              .tp-welcome-visual
-                img(src="/assets/images/banner-7.jpg" alt="Khám phá Việt Nam cùng TuanViVu")
-                .tp-welcome-caption
-                  small Mẹo bắt đầu nhanh
-                  strong Thử chọn 1 thẻ "Gợi ý nhanh" phía trên để xem bản mẫu hoàn chỉnh ngay lập tức.
+            .tp-welcome-banner
+              img(src="/assets/images/banner-7.jpg" alt="Khám phá Việt Nam cùng TuanViVu")
+              .tp-welcome-banner__overlay
+                h3 Sẵn sàng cho chuyến đi tiếp theo?
+                p Điền thông tin bên trái hoặc chọn một "Mẫu nhanh" phía trên để xem lịch trình ngay.
+            .tp-welcome-grid
+              .tp-feature-tile
+                span.tp-feature-tile__num 1
+                strong Khớp tour thật
+                span Tự động lọc tour đúng ngân sách, điểm khởi hành và số chỗ còn trống.
+              .tp-feature-tile
+                span.tp-feature-tile__num 2
+                strong Chi phí rõ ràng
+                span Tách bạch tiền tour, ăn uống, vé tham quan và khoản dự phòng.
+              .tp-feature-tile
+                span.tp-feature-tile__num 3
+                strong Dễ dàng theo dõi
+                span Xem từng ngày gọn gàng, thêm vào giỏ hàng hoặc xuất PDF một chạm.
 
   if initialPlan
     script#initial-plan-data(type="application/json") !{JSON.stringify(initialPlan).replace(/</g, "\\u003c")}
