@@ -26,6 +26,10 @@
 
   const formatVND = (num = 0) => `${Number(num || 0).toLocaleString("vi-VN")} đ`;
 
+  const clearActivePreset = () => {
+    document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+  };
+
   // Sync stepper display with hidden inputs
   const setStepperValue = (name, val) => {
     const input = document.getElementById(`tp-${name}`);
@@ -56,7 +60,7 @@
       const input = document.getElementById(`tp-${target}`);
       if (!input) return;
       setStepperValue(target, (parseInt(input.value, 10) || 0) + delta);
-      document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+      clearActivePreset();
     });
   });
 
@@ -66,7 +70,7 @@
     const min = parseInt(budgetInput.min, 10) || 2000000;
     const max = parseInt(budgetInput.max, 10) || 60000000;
     const pct = Math.min(100, Math.max(0, ((val - min) / (max - min)) * 100));
-    budgetInput.style.background = `linear-gradient(to right, #0284C7 0%, #0284C7 ${pct}%, #E2E8F0 ${pct}%, #E2E8F0 100%)`;
+    budgetInput.style.background = `linear-gradient(to right, #0F766E 0%, #0F766E ${pct}%, #E7E5E4 ${pct}%, #E7E5E4 100%)`;
 
     if (budgetDisplay) budgetDisplay.textContent = formatVND(val);
     document.querySelectorAll("[data-budget-chip]").forEach((btn) => {
@@ -78,13 +82,13 @@
     btn.addEventListener("click", () => {
       budgetInput.value = btn.dataset.budgetChip;
       syncBudgetUI();
-      document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+      clearActivePreset();
     });
   });
 
   budgetInput?.addEventListener("input", () => {
     syncBudgetUI();
-    document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+    clearActivePreset();
   });
   syncBudgetUI();
 
@@ -100,20 +104,20 @@
     btn.addEventListener("click", () => {
       destinationInput.value = btn.dataset.destChip;
       syncDestChips();
-      document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+      clearActivePreset();
     });
   });
 
   destinationInput?.addEventListener("input", () => {
     syncDestChips();
-    document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+    clearActivePreset();
   });
 
   // 1-Click Inspiration Presets
   document.querySelectorAll("[data-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       try {
-        document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+        clearActivePreset();
         btn.classList.add("active");
 
         const preset = JSON.parse(btn.dataset.preset);
@@ -155,7 +159,7 @@
         title: planPayload.planData?.title || "Lịch trình du lịch",
         shareUrl: planPayload.shareUrl
       });
-      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(filtered.slice(0, 4)));
+      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(filtered.slice(0, 3)));
       renderLocalRecent();
     } catch (e) {
       // Ignore storage errors
@@ -166,17 +170,27 @@
     const container = document.getElementById("tp-local-recent-list");
     if (!container) return;
     try {
-      const list = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || "[]");
+      const serverCodes = new Set(
+        Array.from(document.querySelectorAll("[data-server-share-code]")).map((el) => el.dataset.serverShareCode)
+      );
+      const list = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || "[]").filter(
+        (item) => !serverCodes.has(item.shareCode)
+      );
+      if (list.length === 0 && serverCodes.size === 0) {
+        container.innerHTML = `<p style="font-size: 12px; color: #78716C; margin: 0;">Chưa có lịch trình gần đây.</p>`;
+        return;
+      }
       if (list.length === 0) {
-        container.innerHTML = `<p style="font-size: 12.5px; color: #94A3B8; margin: 0;">Chưa có lịch trình nào được tạo trên trình duyệt này.</p>`;
+        container.innerHTML = "";
         return;
       }
       container.innerHTML = list
+        .slice(0, 3)
         .map(
           (item) => `
           <a class="tp-history-link" href="${escapeHtml(item.shareUrl)}">
-            <span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;">${escapeHtml(item.title)}</span>
-            <span style="font-size: 11.5px; color: #64748B;">${escapeHtml(item.shareCode)}</span>
+            <span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px;">${escapeHtml(item.title)}</span>
+            <span style="font-size: 11px; color: #78716C;">${escapeHtml(item.shareCode)}</span>
           </a>
         `
         )
@@ -196,20 +210,20 @@
         <div class="tp-pulse-ring">
           <i class="fa-solid fa-compass fa-spin"></i>
         </div>
-        <h3 style="margin: 0 0 8px; font-size: 20px; font-weight: 700; color: #0F172A;">Đang thiết kế lịch trình cho chuyến đi của bạn</h3>
-        <p style="margin: 0; font-size: 14px; color: #64748B;">Đang đối chiếu dữ liệu tour thực tế và tối ưu hóa ngân sách</p>
+        <h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 700; color: #1C1917;">Đang sắp xếp lịch trình cho bạn</h3>
+        <p style="margin: 0; font-size: 13.5px; color: #57534E;">Đang đối chiếu dữ liệu tour thực tế và phân bổ ngân sách</p>
         <div class="tp-progress-list">
           <div class="tp-progress-item active" data-step="1">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <span>1. Rà soát tour & điểm khởi hành phù hợp</span>
+            <span>1. Tìm tour & điểm khởi hành phù hợp</span>
           </div>
           <div class="tp-progress-item" data-step="2">
             <i class="fa-solid fa-coins"></i>
-            <span>2. Tính toán chi phí & phân bổ ngân sách</span>
+            <span>2. Tính toán chi phí dự kiến</span>
           </div>
           <div class="tp-progress-item" data-step="3">
             <i class="fa-regular fa-map"></i>
-            <span>3. Sắp xếp lịch trình chi tiết từng ngày</span>
+            <span>3. Hoàn thiện lịch trình từng ngày</span>
           </div>
         </div>
       </div>
@@ -260,7 +274,7 @@
           showCancelButton: true,
           confirmButtonText: "Đến giỏ hàng ngay",
           cancelButtonText: "Xem tiếp lịch trình",
-          confirmButtonColor: "#0284C7"
+          confirmButtonColor: "#0F766E"
         }).then((res) => {
           if (res.isConfirmed) {
             window.location.href = "/cart";
@@ -274,7 +288,7 @@
     }
   };
 
-  // Render Editorial Plan Result
+  // Render Clean & Easy-to-Follow Plan Result
   const renderPlanResult = (payload) => {
     clearInterval(loadingTimer);
     const { shareCode, shareUrl, preferences, planData, matchedTours = [], aiMeta = {} } = payload;
@@ -286,8 +300,8 @@
     const pctContingency = Math.max(0, 100 - pctTour - pctFood - pctTransport);
 
     const engineBadge = aiMeta.isFallback
-      ? `<span class="tp-badge tp-badge--amber"><i class="fa-solid fa-bolt"></i> Gợi ý tự động thông minh</span>`
-      : `<span class="tp-badge tp-badge--sky"><i class="fa-solid fa-wand-magic-sparkles"></i> Thiết kế bởi AI</span>`;
+      ? `<span class="tp-badge tp-badge--amber"><i class="fa-solid fa-bolt"></i> Gợi ý thông minh</span>`
+      : `<span class="tp-badge tp-badge--teal"><i class="fa-solid fa-wand-magic-sparkles"></i> Thiết kế bởi AI</span>`;
 
     const departureNotice = planData.departureNotice || { hasMismatch: false };
     const departureNoticeHtml = departureNotice.hasMismatch
@@ -308,9 +322,13 @@
             .map((t, idx) => {
               const isDifferentDeparture =
                 preferences.departureCityId && t.locationFrom && String(t.locationFrom) !== String(preferences.departureCityId);
+              const isOutOfStock = Number(t.stockAdult || 0) < (Number(preferences.adults) || 1);
               const departureMetaHtml = isDifferentDeparture
-                ? `<span class="tp-alt-depart"><i class="fa-solid fa-plane-departure"></i> Khởi hành từ: ${escapeHtml(t.locationFromName)} (khác điểm chọn)</span>`
-                : `<span><i class="fa-solid fa-location-dot"></i> Khởi hành: ${escapeHtml(t.locationFromName)}</span>`;
+                ? `<span class="tp-alt-depart"><i class="fa-solid fa-plane-departure"></i> Từ ${escapeHtml(t.locationFromName)}</span>`
+                : `<span><i class="fa-solid fa-location-dot"></i> Từ ${escapeHtml(t.locationFromName)}</span>`;
+              const stockHtml = isOutOfStock
+                ? `<span class="tp-alt-depart"><i class="fa-solid fa-circle-xmark"></i> ${Number(t.stockAdult || 0) <= 0 ? "Tạm hết chỗ" : `Chỉ còn ${escapeHtml(String(t.stockAdult))} chỗ`}</span>`
+                : `<span><i class="fa-solid fa-users"></i> Còn ${escapeHtml(String(t.stockAdult))} chỗ</span>`;
 
               return `
           <div class="tp-tour-showcase">
@@ -326,24 +344,24 @@
                   <a href="/tour/detail/${escapeHtml(t.slug)}">${escapeHtml(t.name)}</a>
                 </h4>
                 <div class="tp-tour-specs">
-                  <span><i class="fa-solid fa-star" style="color: #F59E0B;"></i> <strong>${escapeHtml(String(t.ratingAverage))}</strong> (${escapeHtml(String(t.ratingQuantity))})</span>
+                  <span><i class="fa-solid fa-star" style="color: #D97706;"></i> <strong>${escapeHtml(String(t.ratingAverage))}</strong> (${escapeHtml(String(t.ratingQuantity))})</span>
                   <span><i class="fa-regular fa-clock"></i> ${escapeHtml(t.time)}</span>
                   ${departureMetaHtml}
-                  <span><i class="fa-solid fa-users"></i> Còn ${escapeHtml(String(t.stockAdult))} chỗ</span>
+                  ${stockHtml}
                 </div>
                 <div class="tp-tour-quote">${escapeHtml(t.reason)}</div>
               </div>
               <div class="tp-tour-bottom">
                 <div>
                   <span class="tp-price-main">${formatVND(t.groupPrice)}</span>
-                  <span class="tp-price-sub">Ước tính cho ${preferences.adults} NL${preferences.children > 0 ? `, ${preferences.children} TE` : ""}</span>
+                  <span class="tp-price-sub">${preferences.adults} NL${preferences.children > 0 ? `, ${preferences.children} TE` : ""}</span>
                 </div>
                 <div class="tp-actions-bar">
                   <a class="tp-btn-outline" href="/tour/detail/${escapeHtml(t.slug)}" target="_blank">
                     <i class="fa-regular fa-eye"></i> Chi tiết
                   </a>
-                  <button class="tp-btn-solid" type="button" data-add-tour-idx="${idx}">
-                    <i class="fa-solid fa-cart-plus"></i> Đặt tour ngay
+                  <button class="tp-btn-solid" type="button" data-add-tour-idx="${idx}" ${isOutOfStock ? "disabled" : ""}>
+                    <i class="fa-solid fa-cart-plus"></i> ${isOutOfStock ? "Hết chỗ" : "Đặt tour"}
                   </button>
                 </div>
               </div>
@@ -352,7 +370,7 @@
         `;
             })
             .join("")
-        : `<p style="color: #64748B; font-size: 14px; margin: 0;">Chưa có tour trọn gói khớp hoàn toàn tiêu chí này, bạn có thể tham khảo lịch trình tự túc gợi ý bên dưới hoặc điều chỉnh ngân sách/điểm đến.</p>`;
+        : `<p style="color: #57534E; font-size: 13.5px; margin: 0;">Hiện TuanViVu chưa có tour trọn gói phù hợp điểm đến này — bạn có thể tham khảo lịch trình tự túc gợi ý bên trên hoặc thử chọn điểm đến khác.</p>`;
 
     const days = planData.days || [];
     const dayTabsHtml =
@@ -370,10 +388,11 @@
       `
         : "";
 
+    // Expand Day 1 by default and collapse Day 2+ for cleaner initial reading
     const daysHtml = days
       .map(
         (d, idx) => `
-      <div class="tp-day-card" data-day-index="${idx}">
+      <div class="tp-day-card${idx > 0 ? " collapsed" : ""}" data-day-index="${idx}">
         <button class="tp-day-card__head" type="button" data-toggle-day>
           <div class="tp-day-card__head-left">
             <span class="tp-day-pill">Ngày ${escapeHtml(String(d.dayNumber || idx + 1))}</span>
@@ -401,11 +420,11 @@
           </div>
           <div class="tp-day-insights">
             <div class="tp-insight-box">
-              <strong><i class="fa-solid fa-utensils" style="color: #F59E0B;"></i> Gợi ý ẩm thực</strong>
+              <strong><i class="fa-solid fa-utensils" style="color: #D97706;"></i> Ẩm thực</strong>
               ${escapeHtml(d.foodSuggestion)}
             </div>
             <div class="tp-insight-box">
-              <strong><i class="fa-solid fa-route" style="color: #0284C7;"></i> Lưu ý di chuyển</strong>
+              <strong><i class="fa-solid fa-route" style="color: #0F766E;"></i> Di chuyển</strong>
               ${escapeHtml(d.travelTip)}
             </div>
           </div>
@@ -429,7 +448,7 @@
 
     resultPanel.innerHTML = `
       <div class="tp-result-flow">
-        <!-- 1. Editorial Plan Summary -->
+        <!-- 1. Plan Summary -->
         <div class="tp-surface">
           <div class="tp-plan-hero">
             <div style="flex: 1; min-width: 240px;">
@@ -441,7 +460,7 @@
               <p class="tp-plan-summary">${escapeHtml(planData.summary)}</p>
               <div class="tp-meta-strip">
                 <span><i class="fa-regular fa-calendar"></i> ${preferences.days} ngày</span>
-                <span><i class="fa-solid fa-user-group"></i> ${preferences.adults} người lớn${preferences.children > 0 ? `, ${preferences.children} trẻ em` : ""}</span>
+                <span><i class="fa-solid fa-user-group"></i> ${preferences.adults} NL${preferences.children > 0 ? `, ${preferences.children} TE` : ""}</span>
                 <span><i class="fa-solid fa-location-dot"></i> Từ ${escapeHtml(preferences.departureCityName || "Toàn quốc")}</span>
               </div>
             </div>
@@ -461,10 +480,22 @@
           }
         </div>
 
-        <!-- 2. Matched Tours Showcase -->
+        <!-- 2. Day-by-Day Timeline (Primary Focus for Reading) -->
         <div class="tp-surface">
           <div class="tp-section-heading">
-            <h3><i class="fa-solid fa-suitcase-rolling"></i> Tour TuanViVu đề xuất cho hành trình</h3>
+            <h3><i class="fa-regular fa-map"></i> Lịch trình từng ngày</h3>
+            <button class="tp-mini-chip" type="button" id="tp-toggle-all-days">Mở / Thu gọn tất cả</button>
+          </div>
+          ${dayTabsHtml}
+          <div class="tp-days-flow">
+            ${daysHtml}
+          </div>
+        </div>
+
+        <!-- 3. Matched Tours -->
+        <div class="tp-surface">
+          <div class="tp-section-heading">
+            <h3><i class="fa-solid fa-suitcase-rolling"></i> Tour phù hợp đề xuất</h3>
           </div>
           ${departureNoticeHtml}
           <div class="tp-tours-stack">
@@ -472,27 +503,27 @@
           </div>
         </div>
 
-        <!-- 3. Budget Breakdown -->
+        <!-- 4. Budget Breakdown -->
         <div class="tp-surface">
-          <div class="tp-section-heading" style="margin-bottom: 14px;">
-            <h3><i class="fa-solid fa-wallet"></i> Dự trù chi phí chuyến đi</h3>
+          <div class="tp-section-heading" style="margin-bottom: 10px;">
+            <h3><i class="fa-solid fa-wallet"></i> Dự trù chi phí</h3>
             <span class="tp-badge ${budget.withinBudget ? "tp-badge--emerald" : "tp-badge--amber"}">
               ${
                 budget.withinBudget
                   ? `<i class="fa-solid fa-check"></i> Trong ngân sách ${formatVND(preferences.budget)}`
-                  : `<i class="fa-solid fa-triangle-exclamation"></i> Vượt nhẹ mức ${formatVND(preferences.budget)}`
+                  : `<i class="fa-solid fa-triangle-exclamation"></i> Vượt mức ${formatVND(preferences.budget)}`
               }
             </span>
           </div>
           <div class="tp-budget-header">
             <div>
-              <div style="font-size: 12.5px; color: #64748B; margin-bottom: 2px;">Tổng ước tính cả đoàn</div>
+              <div style="font-size: 12px; color: #78716C; margin-bottom: 2px;">Tổng ước tính</div>
               <div class="tp-budget-amount">${formatVND(budget.totalEstimated)}</div>
             </div>
           </div>
           <div class="tp-budget-track">
-            <div class="tp-budget-seg seg-tour" style="width: ${pctTour}%" title="Chi phí Tour (${pctTour}%)"></div>
-            <div class="tp-budget-seg seg-food" style="width: ${pctFood}%" title="Ăn uống thêm (${pctFood}%)"></div>
+            <div class="tp-budget-seg seg-tour" style="width: ${pctTour}%" title="Tour (${pctTour}%)"></div>
+            <div class="tp-budget-seg seg-food" style="width: ${pctFood}%" title="Ăn uống (${pctFood}%)"></div>
             <div class="tp-budget-seg seg-transport" style="width: ${pctTransport}%" title="Di chuyển & vé (${pctTransport}%)"></div>
             <div class="tp-budget-seg seg-reserve" style="width: ${pctContingency}%" title="Dự phòng (${pctContingency}%)"></div>
           </div>
@@ -502,11 +533,11 @@
               <div class="tp-legend-val">${formatVND(budget.tourCost)}</div>
             </div>
             <div class="tp-legend-item">
-              <div class="tp-legend-label"><span class="tp-dot seg-food"></span> Ăn uống ngoài tour</div>
+              <div class="tp-legend-label"><span class="tp-dot seg-food"></span> Ăn uống thêm</div>
               <div class="tp-legend-val">${formatVND(budget.foodAndDrink)}</div>
             </div>
             <div class="tp-legend-item">
-              <div class="tp-legend-label"><span class="tp-dot seg-transport"></span> Di chuyển & Vé phụ</div>
+              <div class="tp-legend-label"><span class="tp-dot seg-transport"></span> Di chuyển & vé</div>
               <div class="tp-legend-val">${formatVND(budget.transportAndTickets)}</div>
             </div>
             <div class="tp-legend-item">
@@ -516,22 +547,10 @@
           </div>
         </div>
 
-        <!-- 4. Vertical Day-by-Day Timeline -->
+        <!-- 5. Packing Checklist -->
         <div class="tp-surface">
           <div class="tp-section-heading">
-            <h3><i class="fa-regular fa-map"></i> Lịch trình chi tiết từng ngày</h3>
-            <button class="tp-mini-chip" type="button" id="tp-toggle-all-days">Thu gọn / Mở tất cả</button>
-          </div>
-          ${dayTabsHtml}
-          <div class="tp-days-flow">
-            ${daysHtml}
-          </div>
-        </div>
-
-        <!-- 5. Interactive Packing Checklist -->
-        <div class="tp-surface">
-          <div class="tp-section-heading">
-            <h3><i class="fa-solid fa-list-check"></i> Hành lý cần chuẩn bị</h3>
+            <h3><i class="fa-solid fa-list-check"></i> Hành lý cần mang</h3>
             <span id="tp-pack-progress" class="tp-badge">0/${checklist.length} đã chuẩn bị</span>
           </div>
           <div class="tp-pack-list">
@@ -547,10 +566,12 @@
         resultPanel.querySelectorAll("[data-day-filter]").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
         const target = tab.dataset.dayFilter;
-        resultPanel.querySelectorAll(".tp-day-card").forEach((card) => {
+        resultPanel.querySelectorAll(".tp-day-card").forEach((card, idx) => {
           const match = target === "all" || card.dataset.dayIndex === target;
           card.classList.toggle("hidden-by-filter", !match);
-          if (match && target !== "all") {
+          if (target === "all") {
+            card.classList.toggle("collapsed", idx > 0);
+          } else if (match) {
             card.classList.remove("collapsed");
           }
         });
@@ -565,7 +586,7 @@
     });
 
     document.getElementById("tp-toggle-all-days")?.addEventListener("click", () => {
-      const items = resultPanel.querySelectorAll(".tp-day-card");
+      const items = resultPanel.querySelectorAll(".tp-day-card:not(.hidden-by-filter)");
       const hasCollapsed = Array.from(items).some((el) => el.classList.contains("collapsed"));
       items.forEach((el) => el.classList.toggle("collapsed", !hasCollapsed));
     });
@@ -682,7 +703,7 @@
 
     submitBtn.disabled = true;
     const oldBtnHtml = submitBtn.innerHTML;
-    submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang thiết kế lịch trình...</span>`;
+    submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang thiết kế...</span>`;
 
     showLoadingState();
     if (window.innerWidth < 992) {
@@ -713,12 +734,12 @@
     } catch (error) {
       clearInterval(loadingTimer);
       resultPanel.innerHTML = `
-        <div class="tp-surface" style="text-align: center; padding: 48px 24px;">
-          <div style="width: 60px; height: 60px; border-radius: 50%; background: #FEE2E2; color: #DC2626; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 14px;">
+        <div class="tp-surface" style="text-align: center; padding: 44px 24px;">
+          <div style="width: 56px; height: 56px; border-radius: 50%; background: #FEE2E2; color: #DC2626; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 12px;">
             <i class="fa-solid fa-circle-exclamation"></i>
           </div>
-          <h3 style="margin: 0 0 8px; color: #0F172A;">Không thể tạo lịch trình</h3>
-          <p style="margin: 0; color: #64748B; font-size: 14px;">${escapeHtml(error.message || "Có lỗi kết nối xảy ra, vui lòng thử lại sau.")}</p>
+          <h3 style="margin: 0 0 6px; color: #1C1917;">Không thể tạo lịch trình</h3>
+          <p style="margin: 0; color: #57534E; font-size: 13.5px;">${escapeHtml(error.message || "Có lỗi kết nối xảy ra, vui lòng thử lại sau.")}</p>
         </div>
       `;
       if (window.Swal) {
