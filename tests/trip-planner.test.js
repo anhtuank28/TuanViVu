@@ -199,6 +199,93 @@ const runUnitTests = async () => {
     assert.ok(notice2.message.includes("Hà Nội"));
     assert.ok(notice2.message.includes("Phú Quốc"));
   });
+
+  await test("rankCandidateTours prevents stop-word and partial syllable false matches (e.g. 'du lịch Đà Lạt' vs Sapa, 'Phú Quốc' vs 'Hàn Quốc')", () => {
+    const toursWithKorea = [
+      ...mockTours,
+      {
+        _id: "tour_kr",
+        name: "Tour Hàn Quốc 5 Ngày 4 Đêm: Seoul - Nami",
+        slug: "tour-han-quoc",
+        time: "5 Ngày 4 Đêm",
+        locationFrom: "city_hn",
+        locations: ["Seoul", "Nami"],
+        priceNewAdult: 16000000,
+        stockAdult: 20,
+        ratingAverage: 4.8,
+        schedules: [{ title: "Du lịch Seoul", description: "<p>Lịch trình tham quan</p>" }]
+      }
+    ];
+
+    const rankedDalat = aiHelper.rankCandidateTours(
+      toursWithKorea,
+      { destination: "du lịch Đà Lạt", days: 3, budget: 10000000, adults: 2, children: 0 },
+      mockCities
+    );
+    assert.strictEqual(rankedDalat.some((t) => t.destMatched), false);
+
+    const selfPlan = aiHelper.buildLocalFallbackPlan(
+      { departureCityName: "Toàn quốc", destination: "du lịch Đà Lạt", days: 3, budget: 10000000, adults: 2, children: 0 },
+      rankedDalat
+    );
+    assert.strictEqual(selfPlan.matchedTours.length, 0);
+    assert.strictEqual(selfPlan.budgetBreakdown.tourCost, 0);
+
+    const rankedPQ = aiHelper.rankCandidateTours(
+      toursWithKorea,
+      { destination: "Phú Quốc", days: 3, budget: 20000000, adults: 2, children: 0 },
+      mockCities
+    );
+    const kr = rankedPQ.find((t) => t.tourId === "tour_kr");
+    assert.strictEqual(kr.destMatched, false);
+  });
+
+  await test("validateAndNormalizePlan scales discretionary expenses to fit within budget when tour itself fits budget", () => {
+    const ranked = aiHelper.rankCandidateTours(
+      mockTours,
+      { destination: "Phú Quốc", days: 3, budget: 18000000, adults: 2, children: 1 },
+      mockCities
+    );
+    const aiSlightlyOver = {
+      title: "Phú Quốc 3N2Đ",
+      summary: "Tóm tắt",
+      budgetBreakdown: {
+        tourCost: 13000000,
+        foodAndDrink: 2500000,
+        transportAndTickets: 1500000,
+        contingency: 1200000
+      },
+      days: [
+        { dayNumber: 1, title: "D1", morning: "A", afternoon: "B", evening: "C" },
+        { dayNumber: 2, title: "D2", morning: "A", afternoon: "B", evening: "C" },
+        { dayNumber: 3, title: "D3", morning: "A", afternoon: "B", evening: "C" }
+      ],
+      matchedTours: [{ tourId: "tour_pq", reason: "Hợp lý", matchScore: 95 }]
+    };
+
+    const normalized = aiHelper.validateAndNormalizePlan(
+      aiSlightlyOver,
+      { destination: "Phú Quốc", days: 3, budget: 18000000, adults: 2, children: 1 },
+      ranked
+    );
+    assert.strictEqual(normalized.budgetBreakdown.withinBudget, true);
+    assert.ok(normalized.budgetBreakdown.totalEstimated <= 18000000);
+
+    // Exact tourCost === budget case should not overshoot budget in local fallback
+    const exactBudgetPlan = aiHelper.buildLocalFallbackPlan(
+      { destination: "Phú Quốc", days: 3, budget: 13000000, adults: 2, children: 1 },
+      ranked
+    );
+    assert.strictEqual(exactBudgetPlan.budgetBreakdown.withinBudget, true);
+    assert.strictEqual(exactBudgetPlan.budgetBreakdown.totalEstimated, 13000000);
+  });
+
+  await test("parseGeminiJson recovers JSON wrapped in prose or with trailing commas", () => {
+    const raw = 'Dưới đây là lịch trình:\n```json\n{"title": "Phú Quốc", "days": [{"dayNumber": 1,}],}\n```\nChúc vui vẻ!';
+    const parsed = aiHelper.parseGeminiJson(raw);
+    assert.strictEqual(parsed.title, "Phú Quốc");
+    assert.strictEqual(parsed.days[0].dayNumber, 1);
+  });
 };
 
 const requestHttp = (port, method, urlPath, body = null, accept = "application/json") => {
