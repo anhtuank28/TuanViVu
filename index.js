@@ -10,9 +10,14 @@ const variableConfig = require("./config/variable");
 const cookieParser = require('cookie-parser')
 const flash=require("express-flash")
 const session=require("express-session");
-//ket noi database
+//ket noi database & đồng bộ lịch trình tour quá hạn
 const database = require("./config/database");
-database.connect();
+const { startTourScheduleAutoSync } = require("./helpers/tour-schedule.helper");
+database.connect().then((connected) => {
+  if (connected) {
+    startTourScheduleAutoSync();
+  }
+});
 //thiet lap views
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "pug");
