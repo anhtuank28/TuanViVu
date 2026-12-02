@@ -53,6 +53,40 @@ const parseDurationDays = (timeStr = "") => {
   return 3;
 };
 
+const DESTINATION_STOP_WORDS = new Set([
+  "du", "lich", "di", "den", "tai", "o", "va", "cac", "hoac",
+  "mien", "vung", "khu", "vuc", "thanh", "pho", "tinh", "thi", "xa",
+  "quan", "huyen", "dao", "bien", "nui", "kham", "pha", "nghi",
+  "duong", "tham", "choi", "vui", "trai", "nghiem", "tu", "tuc",
+  "cho", "gia", "dinh", "cap", "doi", "ngay", "dem", "tour"
+]);
+
+const escapeRegex = (str = "") => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Kiểm tra cụm từ xuất hiện theo ranh giới từ (tránh "uc" khớp "quoc", "hue" khớp "thue")
+const hasWholePhrase = (haystackNorm = "", phraseNorm = "") => {
+  if (!haystackNorm || !phraseNorm) return false;
+  const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(phraseNorm)}(?:$|[^a-z0-9])`);
+  return pattern.test(haystackNorm);
+};
+
+// Tách các cụm địa danh có nghĩa từ input người dùng (loại bỏ từ chung như "du lịch", "đi")
+const extractDestinationPhrases = (destination = "") => {
+  const norm = normalizeVietnamese(destination);
+  if (!norm) return [];
+
+  return norm
+    .split(/[,;/|+&]+|\s+-\s+/)
+    .map((segment) => {
+      const words = segment
+        .trim()
+        .split(/\s+/)
+        .filter((w) => w && !DESTINATION_STOP_WORDS.has(w));
+      return words.join(" ").trim();
+    })
+    .filter((phrase) => phrase.length >= 2);
+};
+
 // Ánh xạ sở thích sang từ khóa tìm kiếm trên Tour
 const STYLE_KEYWORDS = {
   "bien-dao": ["biển", "đảo", "vịnh", "phú quốc", "nha trang", "đà nẵng", "quy nhơn", "côn đảo", "hạ long", "mũi né", "san hô"],
@@ -101,10 +135,12 @@ const rankCandidateTours = (tours = [], preferences = {}, cityMap = new Map()) =
 
   const normDest = normalizeVietnamese(destination);
   const isFlexibleDest = !normDest || normDest.includes("ai goi y") || normDest.includes("bat ky") || normDest.includes("tuy chon");
+  const destPhrases = isFlexibleDest ? [] : extractDestinationPhrases(destination);
 
   const scored = tours.map((tour) => {
     const tourDays = parseDurationDays(tour.time);
     const groupPrice = calcTourGroupPrice(tour, adults, children);
+    const isOutOfStock = (tour.stockAdult || 0) < adults;
 
     // Ánh xạ danh sách điểm đến
     const locationNames = Array.isArray(tour.locations)
@@ -112,6 +148,9 @@ const rankCandidateTours = (tours = [], preferences = {}, cityMap = new Map()) =
       : [];
     const departureName = cityMap.get(String(tour.locationFrom)) || String(tour.locationFrom || "Toàn quốc");
 
+    const primaryLocationText = normalizeVietnamese(
+      `${tour.name} ${locationNames.join(" ")}`
+    );
     const searchableText = normalizeVietnamese(
       `${tour.name} ${locationNames.join(" ")} ${(tour.schedules || []).map((s) => `${s.title} ${stripHtml(s.description)}`).join(" ")}`
     );
@@ -119,20 +158,21 @@ const rankCandidateTours = (tours = [], preferences = {}, cityMap = new Map()) =
     let score = 0;
     const matchReasons = [];
 
-    // 1. Khớp điểm đến (trọng số cao nhất)
+    // 1. Khớp điểm đến (chỉ khớp cụm địa danh trọn vẹn có ranh giới từ)
     let destMatched = false;
-    if (!isFlexibleDest) {
-      const destTokens = normDest.split(/[\s,-]+/).filter((t) => t.length >= 2);
-      if (searchableText.includes(normDest)) {
+    if (!isFlexibleDest && destPhrases.length > 0) {
+      const matchedPrimary = destPhrases.some((phrase) => hasWholePhrase(primaryLocationText, phrase));
+      const matchedSchedule = !matchedPrimary && destPhrases.some((phrase) => hasWholePhrase(searchableText, phrase));
+      if (matchedPrimary) {
         score += 55;
         destMatched = true;
         matchReasons.push(`Đúng điểm đến ${destination}`);
-      } else if (destTokens.some((token) => searchableText.includes(token))) {
-        score += 30;
+      } else if (matchedSchedule) {
+        score += 32;
         destMatched = true;
-        matchReasons.push(`Có lộ trình gần khu vực ${destination}`);
+        matchReasons.push(`Có lịch trình qua ${destination}`);
       }
-    } else {
+    } else if (isFlexibleDest) {
       score += 15;
     }
 
@@ -183,11 +223,11 @@ const rankCandidateTours = (tours = [], preferences = {}, cityMap = new Map()) =
       matchReasons.push("Phù hợp phong cách trải nghiệm đã chọn");
     }
 
-    // 6. Điểm uy tín (Review Rating) & còn chỗ
+    // 6. Điểm uy tín (Review Rating) & tình trạng chỗ trống
     const ratingAvg = Number(tour.ratingAverage || 5.0);
     score += ratingAvg * 2;
-    if ((tour.stockAdult || 0) < adults) {
-      score -= 25;
+    if (isOutOfStock) {
+      score -= 60;
     }
 
     return {
@@ -198,6 +238,7 @@ const rankCandidateTours = (tours = [], preferences = {}, cityMap = new Map()) =
       departureName,
       locationNames,
       destMatched,
+      isOutOfStock,
       score: Math.round(score),
       matchReasons
     };
@@ -238,6 +279,17 @@ const analyzeDepartureAvailability = (rankedTours = [], preferences = {}) => {
   const altNamesText = availableDepartureCities.length > 0 ? ` (${availableDepartureCities.join(", ")})` : "";
 
   if (toursFromSelectedCity.length === 0) {
+    if (!isFlexibleDest && alternativeDestTours.length === 0) {
+      return {
+        hasMismatch: true,
+        reasonType: "no_tours_for_dest_and_departure",
+        selectedCityName: departureCityName,
+        requestedDestination: destination,
+        availableDepartureCities: [],
+        message: `Hiện tại TuanViVu chưa có tour trọn gói nào đi ${destination} (bao gồm khởi hành từ ${departureCityName}). Hệ thống đã lập sẵn lịch trình tự túc chi tiết để bạn tham khảo:`
+      };
+    }
+
     const destText = !isFlexibleDest ? ` đi ${destination}` : "";
     return {
       hasMismatch: true,
@@ -250,6 +302,16 @@ const analyzeDepartureAvailability = (rankedTours = [], preferences = {}) => {
   }
 
   if (!isFlexibleDest && toursFromSelectedAndDest.length === 0) {
+    if (alternativeDestTours.length === 0) {
+      return {
+        hasMismatch: true,
+        reasonType: "no_dest_tours_anywhere",
+        selectedCityName: departureCityName,
+        requestedDestination: destination,
+        availableDepartureCities: [],
+        message: `Hiện tại TuanViVu chưa có tour trọn gói đi ${destination}. Bạn có thể tham khảo lịch trình tự túc chi tiết bên dưới:`
+      };
+    }
     return {
       hasMismatch: true,
       reasonType: "no_dest_from_departure",
@@ -276,25 +338,31 @@ const buildLocalFallbackPlan = (preferences, rankedTours, departureNotice = { ha
     pace = "balanced"
   } = preferences;
 
-  const prioritizedPool =
-    departureNotice?.hasMismatch && rankedTours.some((t) => t.destMatched)
-      ? rankedTours.filter((t) => t.destMatched).concat(rankedTours.filter((t) => !t.destMatched))
-      : rankedTours;
+  const normDest = normalizeVietnamese(destination);
+  const isFlexibleDest =
+    !normDest ||
+    normDest.includes("ai goi y") ||
+    normDest.includes("bat ky") ||
+    normDest.includes("tuy chon");
+
+  const destMatchedPool = rankedTours.filter((t) => t.destMatched);
+  const prioritizedPool = isFlexibleDest ? rankedTours : destMatchedPool;
 
   const topTour = prioritizedPool[0] || null;
-  const secondaryTour = prioritizedPool.find((t, idx) => idx > 0 && t.groupPrice <= budget * 1.15) || null;
+  const secondaryTour = prioritizedPool.find((t, idx) => idx > 0 && !t.isOutOfStock && t.groupPrice <= budget * 1.15) || null;
 
   const chosenLocation =
-    destination && !normalizeVietnamese(destination).includes("ai goi y")
+    destination && !isFlexibleDest
       ? destination
       : topTour?.locationNames?.slice(-1)[0] || "Việt Nam";
 
   const formatReason = (tour, defaultReason) => {
     const base = tour.matchReasons.filter(Boolean).slice(0, 2).join(" • ") || defaultReason;
+    const stockNote = tour.isOutOfStock ? "Hiện tạm hết chỗ cho số khách đã chọn • " : "";
     if (departureNotice?.hasMismatch && tour.departureName) {
-      return `Khởi hành từ ${tour.departureName} (thay cho ${departureCityName}) • ${base}`;
+      return `${stockNote}Khởi hành từ ${tour.departureName} (thay cho ${departureCityName}) • ${base}`;
     }
-    return base;
+    return `${stockNote}${base}`;
   };
 
   const selectedTours = [];
@@ -316,12 +384,28 @@ const buildLocalFallbackPlan = (preferences, rankedTours, departureNotice = { ha
     });
   }
 
-  // Phân bổ ngân sách thực tế
-  const tourCost = topTour ? topTour.groupPrice : Math.round(budget * 0.55);
-  const remaining = Math.max(0, budget - tourCost);
-  const foodAndDrink = remaining > 0 ? Math.round(remaining * 0.45) : Math.round(budget * 0.2);
-  const transportAndTickets = remaining > 0 ? Math.round(remaining * 0.3) : Math.round(budget * 0.15);
-  const contingency = Math.max(0, remaining - foodAndDrink - transportAndTickets) || Math.round(budget * 0.1);
+  // Phân bổ ngân sách thực tế (tự túc -> tourCost = 0)
+  const tourCost = topTour ? topTour.groupPrice : 0;
+  let foodAndDrink = 0;
+  let transportAndTickets = 0;
+  let contingency = 0;
+
+  if (topTour) {
+    if (tourCost <= budget) {
+      const remaining = budget - tourCost;
+      foodAndDrink = Math.round(remaining * 0.45);
+      transportAndTickets = Math.round(remaining * 0.35);
+      contingency = Math.max(0, remaining - foodAndDrink - transportAndTickets);
+    } else {
+      foodAndDrink = Math.round(budget * 0.15);
+      transportAndTickets = Math.round(budget * 0.1);
+      contingency = 0;
+    }
+  } else {
+    foodAndDrink = Math.round(budget * 0.35);
+    transportAndTickets = Math.round(budget * 0.45);
+    contingency = Math.max(0, budget - foodAndDrink - transportAndTickets);
+  }
   const totalEstimated = tourCost + foodAndDrink + transportAndTickets + contingency;
 
   // Xây dựng lịch trình từng ngày (ưu tiên lấy từ schedules thật của tour nếu khớp)
@@ -425,27 +509,36 @@ const validateAndNormalizePlan = (rawAiPlan, preferences, candidateTours, depart
     if (t.slug) tourBySlug.set(String(t.slug), t);
   });
 
+  const normDest = normalizeVietnamese(preferences.destination);
+  const isFlexibleDest =
+    !normDest ||
+    normDest.includes("ai goi y") ||
+    normDest.includes("bat ky") ||
+    normDest.includes("tuy chon");
+  const hasAnyDestTour = isFlexibleDest || candidateTours.some((t) => t.destMatched);
+
   // 1. Validate matchedTours đối chiếu 100% với DB
   const validMatchedTours = [];
   const seenIds = new Set();
 
-  if (Array.isArray(rawAiPlan.matchedTours)) {
+  if (hasAnyDestTour && Array.isArray(rawAiPlan.matchedTours)) {
     rawAiPlan.matchedTours.forEach((item) => {
       if (!item) return;
       const found = tourById.get(String(item.tourId || "")) || tourBySlug.get(String(item.slug || ""));
-      if (found && !seenIds.has(found.tourId)) {
+      if (found && !seenIds.has(found.tourId) && (isFlexibleDest || found.destMatched)) {
         seenIds.add(found.tourId);
+        const prefix = found.isOutOfStock ? "Hiện tạm hết chỗ cho số khách đã chọn • " : "";
         validMatchedTours.push({
           tourId: found.tourId,
-          reason: String(item.reason || found.matchReasons[0] || "Phù hợp với tiêu chí chuyến đi của bạn.").slice(0, 260),
+          reason: `${prefix}${String(item.reason || found.matchReasons[0] || "Phù hợp với tiêu chí chuyến đi của bạn.")}`.slice(0, 260),
           matchScore: Math.min(99, Math.max(60, Number(item.matchScore) || found.score || 85))
         });
       }
     });
   }
 
-  // Nếu AI bỏ sót hoặc gợi ý ID không tồn tại -> bổ sung từ top candidate thật
-  if (validMatchedTours.length === 0 && candidateTours.length > 0) {
+  // Nếu AI bỏ sót hoặc gợi ý ID không tồn tại -> bổ sung từ top candidate thật (chỉ khi có tour phù hợp)
+  if (hasAnyDestTour && validMatchedTours.length === 0 && fallback.matchedTours.length > 0) {
     validMatchedTours.push(...fallback.matchedTours);
   }
 
@@ -502,10 +595,21 @@ const validateAndNormalizePlan = (rawAiPlan, preferences, candidateTours, depart
   const budgetLimit = Number(preferences.budget) || 10000000;
 
   const aiBudget = rawAiPlan.budgetBreakdown || {};
-  const tourCost = primaryTour ? primaryTour.groupPrice : Math.max(0, Number(aiBudget.tourCost) || fallback.budgetBreakdown.tourCost);
-  const foodAndDrink = Math.max(0, Number(aiBudget.foodAndDrink) || fallback.budgetBreakdown.foodAndDrink);
-  const transportAndTickets = Math.max(0, Number(aiBudget.transportAndTickets) || fallback.budgetBreakdown.transportAndTickets);
-  const contingency = Math.max(0, Number(aiBudget.contingency) || fallback.budgetBreakdown.contingency);
+  const tourCost = primaryTour ? primaryTour.groupPrice : 0;
+  let foodAndDrink = Math.max(0, Number(aiBudget.foodAndDrink) || fallback.budgetBreakdown.foodAndDrink);
+  let transportAndTickets = Math.max(0, Number(aiBudget.transportAndTickets) || fallback.budgetBreakdown.transportAndTickets);
+  let contingency = Math.max(0, Number(aiBudget.contingency) || fallback.budgetBreakdown.contingency);
+
+  // Nếu giá tour nằm trong ngân sách nhưng chi phí phụ AI ước tính làm lố nhẹ ngân sách -> tự cân đối lại chi phí phát sinh cho sát ngân sách người dùng
+  const extraSum = foodAndDrink + transportAndTickets + contingency;
+  const remainingBudget = budgetLimit - tourCost;
+  if (remainingBudget >= 0 && extraSum > remainingBudget) {
+    const scale = extraSum > 0 ? remainingBudget / extraSum : 0;
+    foodAndDrink = Math.round(foodAndDrink * scale);
+    transportAndTickets = Math.round(transportAndTickets * scale);
+    contingency = Math.max(0, remainingBudget - foodAndDrink - transportAndTickets);
+  }
+
   const totalEstimated = tourCost + foodAndDrink + transportAndTickets + contingency;
 
   // 4. Validate checklist
@@ -533,14 +637,26 @@ const validateAndNormalizePlan = (rawAiPlan, preferences, candidateTours, depart
   };
 };
 
-// Parse JSON an toàn từ response text của Gemini
+// Parse JSON an toàn từ response text của Gemini (xử lý markdown fence, text thừa, trailing comma)
 const parseGeminiJson = (rawText = "") => {
   const cleaned = String(rawText || "")
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
     .replace(/```\s*$/i, "")
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch (firstErr) {
+    const startIdx = cleaned.indexOf("{");
+    const endIdx = cleaned.lastIndexOf("}");
+    if (startIdx !== -1 && endIdx > startIdx) {
+      const sliced = cleaned
+        .slice(startIdx, endIdx + 1)
+        .replace(/,\s*([}\]])/g, "$1");
+      return JSON.parse(sliced);
+    }
+    throw firstErr;
+  }
 };
 
 // Gọi Gemini API với Structured Output JSON + Fallback thông minh
@@ -549,12 +665,22 @@ const generateTripPlan = async ({ preferences, allTours = [], cityMap = new Map(
   const rankedTours = rankCandidateTours(allTours, preferences, cityMap);
   const departureNotice = analyzeDepartureAvailability(rankedTours, preferences);
 
+  const normDest = normalizeVietnamese(preferences.destination);
+  const isFlexibleDest =
+    !normDest ||
+    normDest.includes("ai goi y") ||
+    normDest.includes("bat ky") ||
+    normDest.includes("tuy chon");
+  const hasDestTours = isFlexibleDest || rankedTours.some((t) => t.destMatched);
+
   // Nếu không có tour khởi hành từ điểm chọn nhưng có tour đến điểm đến mong muốn từ nơi khác -> ưu tiên đưa tour khớp điểm đến lên đầu
   const orderedTours =
-    departureNotice.hasMismatch && rankedTours.some((t) => t.destMatched)
-      ? rankedTours.filter((t) => t.destMatched).concat(rankedTours.filter((t) => !t.destMatched))
-      : rankedTours;
-  const candidateTours = orderedTours.slice(0, 8);
+    !isFlexibleDest && rankedTours.some((t) => t.destMatched)
+      ? rankedTours.filter((t) => t.destMatched)
+      : isFlexibleDest
+        ? rankedTours
+        : [];
+  const candidateTours = orderedTours.slice(0, 5);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey.trim() === "" || apiKey === "your_gemini_api_key_here" || isPromptInjection(preferences.note) || isPromptInjection(preferences.destination)) {
@@ -571,7 +697,7 @@ const generateTripPlan = async ({ preferences, allTours = [], cityMap = new Map(
 
   const toursContext = candidateTours.map((t, i) => {
     const schedulesSummary = Array.isArray(t.schedules)
-      ? t.schedules.slice(0, 4).map((s) => `${s.title}: ${stripHtml(s.description).slice(0, 140)}`).join(" | ")
+      ? t.schedules.slice(0, 3).map((s) => `${s.title}: ${stripHtml(s.description).slice(0, 95)}`).join(" | ")
       : "";
     return {
       index: i + 1,
@@ -583,7 +709,6 @@ const generateTripPlan = async ({ preferences, allTours = [], cityMap = new Map(
       groupPriceVND: t.groupPrice,
       adultPriceVND: t.priceNewAdult || t.priceAdult || 0,
       ratingAverage: t.ratingAverage || 5.0,
-      ratingQuantity: t.ratingQuantity || 0,
       stockAdult: t.stockAdult || 0,
       schedulesSummary
     };
@@ -592,9 +717,14 @@ const generateTripPlan = async ({ preferences, allTours = [], cityMap = new Map(
   const styleLabels = (preferences.styles || []).map((s) => STYLE_LABELS[s] || s).join(", ") || "Tổng hợp";
   const paceDesc = PACE_LABELS[preferences.pace] || PACE_LABELS.balanced;
 
-  const departureRule = departureNotice.hasMismatch
-    ? `\n5. LƯU Ý ĐIỂM KHỞI HÀNH: ${departureNotice.message} Hãy nói rõ điều này trong "summary", ưu tiên chọn tour khớp điểm đến mong muốn dù khởi hành từ thành phố khác, và ở Ngày 1 nhắc khách tự di chuyển tới điểm khởi hành thực tế (departureCity) của tour.`
+  const noTourRule = !hasDestTours
+    ? `\n5. HIỆN KHÔNG CÓ TOUR TRỌN GÓI KHỚP ĐIỂM ĐẾN "${preferences.destination}": Trả mảng "matchedTours" rỗng [], đặt "tourCost": 0 và lập lịch trình tự túc chi tiết với chi phí dự kiến hợp lý trong ngân sách.`
     : "";
+  const departureRule = departureNotice.hasMismatch && hasDestTours
+    ? `\n${noTourRule ? "6" : "5"}. LƯU Ý ĐIỂM KHỞI HÀNH: ${departureNotice.message} Hãy nói rõ điều này trong "summary", ưu tiên chọn tour khớp điểm đến mong muốn dù khởi hành từ thành phố khác, và ở Ngày 1 nhắc khách tự di chuyển tới điểm khởi hành thực tế (departureCity) của tour.`
+    : "";
+
+  const nextRuleNum = 5 + (noTourRule ? 1 : 0) + (departureRule ? 1 : 0);
 
   const systemInstruction = `Bạn là Chuyên gia Thiết kế Lịch trình Du lịch AI của hệ thống TuanViVu.
 Nhiệm vụ: Dựa vào yêu cầu của khách hàng và DANH SÁCH TOUR THỰC TẾ trong database TuanViVu, hãy lập một kế hoạch du lịch chi tiết từng ngày và chọn ra 1 đến 3 tour phù hợp nhất.
@@ -602,9 +732,9 @@ Nhiệm vụ: Dựa vào yêu cầu của khách hàng và DANH SÁCH TOUR THỰ
 [QUY TẮC BẮT BUỘC]
 1. CHỈ ĐƯỢC chọn tourId tồn tại trong danh sách tour thật được cung cấp bên dưới. Tuyệt đối KHÔNG tự bịa tourId hoặc giá tour.
 2. Tạo chính xác ${preferences.days} ngày trong mảng "days" (từ dayNumber 1 đến ${preferences.days}).
-3. Dự trù ngân sách thực tế bằng VNĐ (số nguyên) cho tổng ${preferences.adults} người lớn và ${preferences.children} trẻ em. Nếu đã chọn tour trọn gói làm chính, phần foodAndDrink và transportAndTickets là chi phí phát sinh thêm ngoài tour (ăn vặt, cà phê, mua sắm, di chuyển tự do buổi tối).
-4. Ngôn ngữ: Tiếng Việt tự nhiên, chuyên nghiệp, truyền cảm hứng, ngắn gọn súc tích.${departureRule}
-${departureNotice.hasMismatch ? "6" : "5"}. Trả về ĐÚNG định dạng JSON theo schema sau (không kèm markdown hay giải thích ngoài JSON):
+3. Dự trù ngân sách thực tế bằng VNĐ (số nguyên) cho tổng ${preferences.adults} người lớn và ${preferences.children} trẻ em sao cho tổng chi phí tối ưu trong ngân sách tối đa. Nếu chọn tour trọn gói làm chính, phần foodAndDrink và transportAndTickets là chi phí phát sinh thêm ngoài tour.
+4. Ngôn ngữ: Tiếng Việt tự nhiên, chuyên nghiệp, truyền cảm hứng, ngắn gọn súc tích.${noTourRule}${departureRule}
+${nextRuleNum}. Trả về ĐÚNG định dạng JSON theo schema sau (không kèm markdown hay giải thích ngoài JSON):
 {
   "title": "string",
   "summary": "string",
@@ -650,13 +780,14 @@ DANH SÁCH TOUR THỰC TẾ TRONG HỆ THỐNG TUANVIVU:
 ${JSON.stringify(toursContext, null, 2)}`;
 
   const candidateModels = [
-    process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
-    "gemini-2.0-flash"
+    process.env.GEMINI_MODEL || "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest"
   ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
 
-  for (const modelName of candidateModels) {
+  for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+    const modelName = candidateModels[mIdx];
+    const requestTimeout = mIdx === 0 ? 24000 : 10000;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
       const response = await axios.post(
@@ -673,13 +804,13 @@ ${JSON.stringify(toursContext, null, 2)}`;
           ],
           generationConfig: {
             temperature: 0.35,
-            maxOutputTokens: 4096,
+            maxOutputTokens: 8192,
             responseMimeType: "application/json"
           }
         },
         {
           headers: { "Content-Type": "application/json" },
-          timeout: 15000
+          timeout: requestTimeout
         }
       );
 
@@ -719,6 +850,7 @@ module.exports = {
   analyzeDepartureAvailability,
   buildLocalFallbackPlan,
   validateAndNormalizePlan,
+  parseGeminiJson,
   calcTourGroupPrice,
   normalizeVietnamese,
   stripHtml,
