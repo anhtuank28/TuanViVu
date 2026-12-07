@@ -3,6 +3,8 @@ mixin product-item(item)
   - const priceNewAdult = item.priceNewAdult || 0;
   - const discount = priceAdult > 0 ? parseInt(((priceAdult - priceNewAdult) / priceAdult) * 100) : 0;
 
+  - const comparePayload = JSON.stringify({ tourId: String(item._id || item.id || ""), slug: item.slug || "", name: item.name || "", avatar: item.avatar || "", priceNewAdult: Number(priceNewAdult || priceAdult || 0), time: item.time || "" });
+
   .product-item
     .inner-image
       a(href=`/tour/detail/${item.slug}`)
@@ -14,6 +16,14 @@ mixin product-item(item)
         .inner-discount
           i.fa-solid.fa-bolt
           | -#{discount}%
+      if item._id || item.id
+        button.tc-card-btn(
+          type="button"
+          data-compare-tour=comparePayload
+          aria-label="Thêm vào so sánh tour"
+        )
+          i.fa-solid.fa-plus
+          span So sánh
     .inner-content
       h3.inner-title
         a(href=`/tour/detail/${item.slug}`) #{item.name}

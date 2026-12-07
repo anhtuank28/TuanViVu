@@ -266,4 +266,10 @@ block main
                 span(total-price) #{(tourDetail.priceNewAdult || 0).toLocaleString("vi-VN")}
                 span đ
             button.inner-button-add-cart(tour-id=tourDetail.id) Thêm Vào Giỏ Hàng
+            button.tc-detail-compare-btn(
+              type="button"
+              data-compare-tour=JSON.stringify({ tourId: String(tourDetail._id || tourDetail.id || ""), slug: tourDetail.slug || "", name: tourDetail.name || "", avatar: tourDetail.avatar || "", priceNewAdult: Number(tourDetail.priceNewAdult || tourDetail.priceAdult || 0), time: tourDetail.time || "" })
+            )
+              i.fa-solid.fa-scale-balanced
+              | So sánh với tour khác
   // End Section 10

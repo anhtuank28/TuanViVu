@@ -357,6 +357,14 @@
                   <span class="tp-price-sub">${preferences.adults} NL${preferences.children > 0 ? `, ${preferences.children} TE` : ""}</span>
                 </div>
                 <div class="tp-actions-bar">
+                  <button
+                    class="tc-tp-btn"
+                    type="button"
+                    data-compare-tour="${escapeHtml(JSON.stringify({ tourId: t.tourId, slug: t.slug, name: t.name, avatar: t.avatar, priceNewAdult: t.priceNewAdult, time: t.time }))}"
+                  >
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>So sánh</span>
+                  </button>
                   <a class="tp-btn-outline" href="/tour/detail/${escapeHtml(t.slug)}" target="_blank">
                     <i class="fa-regular fa-eye"></i> Chi tiết
                   </a>
@@ -643,6 +651,10 @@
         prompt("Sao chép liên kết chia sẻ lịch trình:", fullUrl);
       }
     });
+
+    if (window.TuanViVuCompare?.syncButtons) {
+      window.TuanViVuCompare.syncButtons();
+    }
   };
 
   // Prefill & render if loaded from /trip-planner/plan/:shareCode
