@@ -1,0 +1,231 @@
+extends ../layouts/default.pug
+
+block main
+  .tc-page
+    .tc-topbar
+      .container
+        .tc-topbar-row
+          div
+            .tc-eyebrow
+              i.fa-solid.fa-scale-balanced
+              span TuanViVu · Đối chiếu thông minh
+            h1.tc-title So sánh Tour Trực quan
+            p.tc-subtitle
+              | Đặt tối đa 3 tour cạnh nhau để so sánh tổng chi phí theo đoàn, lịch trình từng ngày và số chỗ còn trống.
+          .tc-topbar-actions
+            button#tc-share-btn.tc-btn-ghost(type="button")
+              i.fa-solid.fa-share-nodes
+              |  Chia sẻ link
+            button#tc-clear-all-btn.tc-btn-ghost(type="button")
+              i.fa-regular.fa-trash-can
+              |  Xóa tất cả
+
+    .container
+      // Interactive Party & Filter Toolbar
+      .tc-toolbar
+        .tc-party-group
+          span.tc-party-label
+            i.fa-solid.fa-users(style="color: #0F766E;")
+            | Ước tính chi phí cho đoàn:
+          .tc-stepper
+            span.lbl Người lớn
+            button(type="button" data-tc-party="adults" data-delta="-1" aria-label="Giảm người lớn") -
+            strong#tc-party-adults #{compareData.party.adults}
+            button(type="button" data-tc-party="adults" data-delta="1" aria-label="Tăng người lớn") +
+          .tc-stepper
+            span.lbl Trẻ em
+            button(type="button" data-tc-party="children" data-delta="-1" aria-label="Giảm trẻ em") -
+            strong#tc-party-children #{compareData.party.children}
+            button(type="button" data-tc-party="children" data-delta="1" aria-label="Tăng trẻ em") +
+          .tc-stepper
+            span.lbl Em bé
+            button(type="button" data-tc-party="baby" data-delta="-1" aria-label="Giảm em bé") -
+            strong#tc-party-baby #{compareData.party.baby}
+            button(type="button" data-tc-party="baby" data-delta="1" aria-label="Tăng em bé") +
+
+        label.tc-diff-toggle(for="tc-diff-only")
+          input#tc-diff-only(type="checkbox")
+          span Chỉ hiện điểm khác biệt
+
+      // Dynamic Comparison Table Wrapper (Hydrated on load if URL has no ids)
+      #tc-table-wrap
+        if compareData.items && compareData.items.length > 0
+          .tc-table-card
+            .tc-table-scroll
+              table.tc-table
+                thead
+                  tr
+                    th.tc-col-label Thông tin chung
+                    each tour in compareData.items
+                      th.tc-col-tour
+                        .tc-head-tour
+                          .tc-head-tour__img-wrap
+                            a(href=`/tour/detail/${tour.slug}`)
+                              img(src=tour.avatar alt=tour.name)
+                            button.tc-head-remove(type="button" data-tc-remove=tour.tourId title="Bỏ khỏi so sánh")
+                              i.fa-solid.fa-xmark
+                          a.tc-head-tour__name(href=`/tour/detail/${tour.slug}`) #{tour.name}
+                          .tc-head-tour__actions
+                            a.tc-btn-ghost(href=`/tour/detail/${tour.slug}`) Chi tiết
+                            button.tc-btn-primary(
+                              type="button"
+                              data-tc-book=tour.tourId
+                              disabled=tour.isOutOfStock
+                            )
+                              i.fa-solid.fa-cart-plus
+                              | #{tour.isOutOfStock ? "Hết chỗ" : "Đặt tour"}
+                    if compareData.items.length < 3
+                      th.tc-col-tour
+                        .tc-add-slot
+                          div(style="font-weight: 700; font-size: 13.5px; color: #1F2933;")
+                            i.fa-solid.fa-plus-circle(style="color: #0F766E; margin-right: 6px;")
+                            | Thêm tour đối chiếu (#{compareData.items.length}/3)
+                          .tc-search-input-wrap
+                            i.fa-solid.fa-magnifying-glass.tc-search-icon
+                            input.tc-search-input(type="text" placeholder="Tìm theo tên hoặc điểm đến..." data-tc-search)
+                            .tc-search-results(data-tc-search-results)
+                          span(style="font-size: 12px; color: #78716C;") Gõ ví dụ: Phú Quốc, Sapa, Đà Nẵng...
+                tbody
+                  tr.tc-section-row
+                    td(colspan=(compareData.items.length + (compareData.items.length < 3 ? 2 : 1))) Chi phí & Ưu đãi
+                  tr(data-diff-key="priceAdult")
+                    td.tc-col-label Giá người lớn / khách
+                    each tour in compareData.items
+                      td
+                        .tc-price-strong #{tour.priceNewAdult.toLocaleString("vi-VN")} đ
+                        if tour.discountPercent > 0
+                          div(style="margin-top: 4px;")
+                            span.tc-price-old #{tour.priceAdult.toLocaleString("vi-VN")} đ
+                            span.tc-discount-tag -#{tour.discountPercent}%
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="estimatedTotal")
+                    td.tc-col-label Tổng ước tính cả đoàn
+                    each tour in compareData.items
+                      - const isBestPrice = compareData.items.length > 1 && compareData.highlights.bestPriceTourId === tour.tourId
+                      td(class=isBestPrice ? "tc-cell--best" : "")
+                        .tc-price-strong #{tour.estimatedGroupTotal.toLocaleString("vi-VN")} đ
+                        if isBestPrice
+                          span.tc-best-pill
+                            i.fa-solid.fa-trophy
+                            |  Giá tốt nhất
+                    if compareData.items.length < 3
+                      td —
+                  tr.tc-section-row
+                    td(colspan=(compareData.items.length + (compareData.items.length < 3 ? 2 : 1))) Hành trình & Phương tiện
+                  tr(data-diff-key="time")
+                    td.tc-col-label Thời lượng
+                    each tour in compareData.items
+                      td #{tour.time}
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="departureDate")
+                    td.tc-col-label Ngày khởi hành
+                    each tour in compareData.items
+                      - const isEarliest = compareData.items.length > 1 && compareData.highlights.earliestDepartureTourId === tour.tourId
+                      td(class=isEarliest ? "tc-cell--best" : "")
+                        strong #{tour.departureDateFormat}
+                        if isEarliest
+                          div
+                            span.tc-best-pill
+                              i.fa-regular.fa-calendar-check
+                              |  Khởi hành sớm nhất
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="locationFrom")
+                    td.tc-col-label Khởi hành từ
+                    each tour in compareData.items
+                      td #{tour.locationFromName}
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="locations")
+                    td.tc-col-label Điểm tham quan
+                    each tour in compareData.items
+                      td #{tour.locations && tour.locations.length > 0 ? tour.locations.join(", ") : "Đang cập nhật"}
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="vehicle")
+                    td.tc-col-label Phương tiện
+                    each tour in compareData.items
+                      td #{tour.vehicle}
+                    if compareData.items.length < 3
+                      td —
+                  tr.tc-section-row
+                    td(colspan=(compareData.items.length + (compareData.items.length < 3 ? 2 : 1))) Đánh giá & Chỗ trống
+                  tr(data-diff-key="rating")
+                    td.tc-col-label Đánh giá khách hàng
+                    each tour in compareData.items
+                      - const isTopRated = compareData.items.length > 1 && compareData.highlights.topRatedTourId === tour.tourId
+                      td(class=isTopRated ? "tc-cell--best" : "")
+                        span(style="font-weight: 700;")
+                          i.fa-solid.fa-star(style="color: #F59E0B; margin-right: 4px;")
+                          | #{tour.ratingAverage} / 5.0
+                        span(style="color: #64748B; font-size: 12px;")  (#{tour.ratingQuantity} đánh giá)
+                        if isTopRated
+                          div
+                            span.tc-best-pill.tc-best-pill--amber
+                              i.fa-solid.fa-award
+                              |  Đánh giá cao nhất
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="stock")
+                    td.tc-col-label Số chỗ còn nhận
+                    each tour in compareData.items
+                      - const isMostStock = compareData.items.length > 1 && compareData.highlights.mostStockTourId === tour.tourId
+                      td(class=isMostStock ? "tc-cell--best" : "")
+                        if tour.stockAdult <= 0
+                          span.tc-stock-out Tạm hết chỗ người lớn
+                        else
+                          span #{tour.stockAdult} người lớn · #{tour.stockChildren} trẻ em
+                        if isMostStock
+                          div
+                            span.tc-best-pill
+                              i.fa-solid.fa-users
+                              |  Nhiều chỗ nhất
+                    if compareData.items.length < 3
+                      td —
+                  tr(data-diff-key="schedules")
+                    td.tc-col-label Điểm nhấn lịch trình
+                    each tour in compareData.items
+                      td
+                        if tour.schedulesSummary && tour.schedulesSummary.length > 0
+                          ul.tc-sched-list
+                            each title in tour.schedulesSummary
+                              li #{title}
+                        else
+                          span(style="color: #78716C;") Xem chi tiết trong trang tour
+                    if compareData.items.length < 3
+                      td —
+        else
+          .tc-empty-card
+            .tc-empty-icon
+              i.fa-solid.fa-scale-balanced
+            h2(style="margin: 0 0 8px; font-size: 20px; color: #1F2933;") Chưa có tour nào trong bảng so sánh
+            p(style="margin: 0 auto 18px; max-width: 480px; color: #52606D; font-size: 14px;")
+              | Hãy bấm "+ So sánh" trên thẻ tour bất kỳ hoặc tìm nhanh tối đa 3 tour ngay bên dưới để đặt lên bàn cân.
+            .tc-search-input-wrap(style="max-width: 420px; margin: 0 auto;")
+              i.fa-solid.fa-magnifying-glass.tc-search-icon
+              input.tc-search-input(type="text" placeholder="Tìm tour để thêm vào so sánh..." data-tc-search)
+              .tc-search-results(data-tc-search-results)
+
+      // Suggested Tours to Add Quickly
+      if suggestedTours && suggestedTours.length > 0
+        .tc-suggest-section
+          h2.tc-suggest-title
+            i.fa-solid.fa-compass(style="color: #0F766E;")
+            | Gợi ý thêm tour để đối chiếu nhanh
+          .tc-suggest-grid
+            each st in suggestedTours
+              .tc-suggest-card
+                img(src=st.avatar alt=st.name)
+                .tc-suggest-card__info
+                  a.tc-suggest-card__name(href=`/tour/detail/${st.slug}`) #{st.name}
+                  .tc-suggest-card__meta #{st.priceNewAdult.toLocaleString("vi-VN")} đ · #{st.time}
+                  button.tc-tp-btn(
+                    type="button"
+                    data-compare-tour=JSON.stringify({ tourId: st.tourId, slug: st.slug, name: st.name, avatar: st.avatar, priceNewAdult: st.priceNewAdult, time: st.time })
+                  )
+                    i.fa-solid.fa-plus
+                    span So sánh
+
+  script#tc-initial-data(type="application/json") !{JSON.stringify(compareData).replace(/</g, "\\u003c")}
