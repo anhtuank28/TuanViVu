@@ -9,6 +9,7 @@ const orderRouters = require("./order.route");
 const articleRoutes = require("./article.route");
 const chatRoutes = require("./chat.route");
 const tripPlannerRoutes = require("./trip-planner.route");
+const quizRoutes = require("./quiz.route");
 
 const settingMiddleWare = require("../../middlewares/client/setting.middleware");
 const categoryMiddleWare = require("../../middlewares/client/category.middleware");
@@ -30,5 +31,6 @@ router.use("/order", orderRouters);
 router.use("/article", articleRoutes);
 router.use("/chat", chatRoutes);
 router.use("/trip-planner", tripPlannerRoutes);
+router.use("/quiz", quizRoutes);
 
 module.exports = router;
