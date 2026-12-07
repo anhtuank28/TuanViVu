@@ -692,6 +692,27 @@
     } catch (e) {
       console.error("Failed to parse initial plan:", e);
     }
+  } else if (window.location.search) {
+    // Prefill from Travel Quiz query params (?destination=...&days=...&budget=...&styles=...)
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get("destination")) {
+      destinationInput.value = qp.get("destination").slice(0, 120);
+      syncDestChips();
+    }
+    if (qp.get("days")) setStepperValue("days", qp.get("days"));
+    if (qp.get("budget")) {
+      const bVal = parseInt(qp.get("budget"), 10);
+      if (!Number.isNaN(bVal) && bVal >= 2000000) {
+        budgetInput.value = Math.min(60000000, bVal);
+        syncBudgetUI();
+      }
+    }
+    if (qp.get("styles")) {
+      const targetStyles = qp.get("styles").split(",").map((s) => s.trim());
+      form.querySelectorAll("input[name='styles']").forEach((cb) => {
+        cb.checked = targetStyles.includes(cb.value);
+      });
+    }
   }
 
   // Form submit
