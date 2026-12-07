@@ -6,6 +6,10 @@ const tourController = require("../../controllers/client/tour.controller.js");
 
 const upload = multer({ storage: cloudinaryHelper.storage });
 
+router.get("/compare/data", tourController.compareDataApi);
+router.get("/compare/search", tourController.compareSearchApi);
+router.get("/compare", tourController.compare);
+
 router.get("/detail/:slug", tourController.detail);
 
 // [POST] /tour/review/:tourId

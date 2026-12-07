@@ -3,6 +3,7 @@ const City = require("../../models/city.model");
 const Category = require("../../models/category.model");
 const Review = require("../../models/review.model");
 const Order = require("../../models/order.model");
+const compareHelper = require("../../helpers/tour-compare.helper");
 const moment = require("moment");
 
 // Hàm tiện ích: Tính toán lại ratingAverage và ratingQuantity cho Tour
@@ -304,6 +305,148 @@ module.exports.reviewPost = async (req, res) => {
     return res.status(500).json({
       code: "error",
       message: "Có lỗi xảy ra trong quá trình gửi đánh giá. Vui lòng thử lại sau!"
+    });
+  }
+};
+
+// Lấy bản đồ City ID -> Name dùng chung cho chức năng so sánh
+const getActiveCityMap = async () => {
+  const cities = await City.find({ deleted: false, status: "active" })
+    .select("_id name")
+    .lean();
+  const cityMap = new Map();
+  cities.forEach((c) => cityMap.set(String(c._id), c.name));
+  return cityMap;
+};
+
+// Truy vấn & dựng dữ liệu bảng so sánh theo danh sách ID
+const loadComparePayload = async (rawIds, partyQuery = {}) => {
+  const ids = compareHelper.normalizeCompareIds(rawIds);
+  const party = compareHelper.normalizeParty(partyQuery);
+  const cityMap = await getActiveCityMap();
+
+  if (ids.length === 0) {
+    return compareHelper.buildCompareMatrix([], cityMap, party);
+  }
+
+  const tours = await Tour.find({
+    _id: { $in: ids },
+    deleted: false,
+    status: "active"
+  })
+    .select("name slug avatar time vehicle priceAdult priceNewAdult priceChildren priceNewChildren priceBaby priceNewBaby stockAdult stockChildren stockBaby locationFrom locations departureDate ratingAverage ratingQuantity schedules")
+    .lean();
+
+  const tourById = new Map(tours.map((t) => [String(t._id), t]));
+  const orderedTours = ids.map((id) => tourById.get(id)).filter(Boolean);
+
+  return compareHelper.buildCompareMatrix(orderedTours, cityMap, party);
+};
+
+// [GET] /tour/compare
+module.exports.compare = async (req, res) => {
+  try {
+    const compareData = await loadComparePayload(req.query.ids, req.query);
+    const selectedIds = compareData.items.map((item) => item.tourId);
+
+    const suggestedRaw = await Tour.find({
+      _id: { $nin: selectedIds },
+      deleted: false,
+      status: "active"
+    })
+      .sort({ isFeatured: -1, ratingAverage: -1, position: -1 })
+      .select("name slug avatar time priceAdult priceNewAdult stockAdult ratingAverage departureDate")
+      .limit(6)
+      .lean();
+
+    const suggestedTours = suggestedRaw.map((t) => ({
+      tourId: String(t._id),
+      name: t.name,
+      slug: t.slug,
+      avatar: t.avatar || "/assets/images/product-1.jpg",
+      time: t.time || "Nhiều ngày",
+      priceNewAdult: Number(t.priceNewAdult || t.priceAdult || 0),
+      stockAdult: Number(t.stockAdult || 0),
+      ratingAverage: Number(t.ratingAverage || 5.0).toFixed(1),
+      departureDateFormat: t.departureDate ? moment(t.departureDate).format("DD/MM/YYYY") : "Hàng tuần"
+    }));
+
+    return res.render("client/pages/tour-compare.pug", {
+      pageTitle: "So sánh Tour | TuanViVu",
+      compareData,
+      suggestedTours
+    });
+  } catch (error) {
+    console.error("[TourCompare Page Error]:", error);
+    return res.redirect("/");
+  }
+};
+
+// [GET] /tour/compare/data
+module.exports.compareDataApi = async (req, res) => {
+  try {
+    const compareData = await loadComparePayload(req.query.ids, req.query);
+    return res.json({
+      code: "success",
+      compare: compareData
+    });
+  } catch (error) {
+    console.error("[TourCompare Data API Error]:", error);
+    return res.status(500).json({
+      code: "error",
+      message: "Không thể tải dữ liệu so sánh tour lúc này."
+    });
+  }
+};
+
+// [GET] /tour/compare/search
+module.exports.compareSearchApi = async (req, res) => {
+  try {
+    const keywordNorm = compareHelper.normalizeVietnamese(String(req.query.q || "").slice(0, 80));
+    const excludeIds = new Set(compareHelper.normalizeCompareIds(req.query.exclude, 10));
+    const cityMap = await getActiveCityMap();
+
+    const tours = await Tour.find({
+      deleted: false,
+      status: "active"
+    })
+      .sort({ isFeatured: -1, ratingAverage: -1 })
+      .select("name slug avatar time priceAdult priceNewAdult stockAdult ratingAverage locationFrom locations")
+      .lean();
+
+    const matched = tours
+      .filter((t) => {
+        if (excludeIds.has(String(t._id))) return false;
+        if (!keywordNorm) return true;
+        const locNames = Array.isArray(t.locations)
+          ? t.locations.map((loc) => cityMap.get(String(loc)) || String(loc)).join(" ")
+          : "";
+        const depName = cityMap.get(String(t.locationFrom)) || "";
+        const searchable = compareHelper.normalizeVietnamese(`${t.name} ${locNames} ${depName}`);
+        return searchable.includes(keywordNorm);
+      })
+      .slice(0, 8)
+      .map((t) => ({
+        tourId: String(t._id),
+        name: t.name,
+        slug: t.slug,
+        avatar: t.avatar || "/assets/images/product-1.jpg",
+        time: t.time || "Nhiều ngày",
+        priceNewAdult: Number(t.priceNewAdult || t.priceAdult || 0),
+        stockAdult: Number(t.stockAdult || 0),
+        ratingAverage: Number(t.ratingAverage || 5.0).toFixed(1),
+        locationFromName: cityMap.get(String(t.locationFrom)) || "Toàn quốc"
+      }));
+
+    return res.json({
+      code: "success",
+      tours: matched
+    });
+  } catch (error) {
+    console.error("[TourCompare Search API Error]:", error);
+    return res.status(500).json({
+      code: "error",
+      message: "Không thể tìm kiếm tour lúc này."
     });
   }
 };
