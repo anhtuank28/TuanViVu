@@ -1,0 +1,63 @@
+extends ../layouts/default.pug
+
+block head
+  link(href="/assets/css/quiz.css" rel="stylesheet")
+
+block main
+  .qz-page
+    .qz-topbar
+      .container
+        .qz-eyebrow
+          i.fa-solid.fa-compass
+          span TuanViVu · Khám phá Gu Du lịch 30s
+        h1.qz-title Bạn thuộc Gu Du lịch nào?
+        p.qz-subtitle
+          | Trả lời nhanh 5 câu hỏi đơn giản để nhận chân dung phong cách đi chơi và Top 3 tour khớp nhất đang mở bán.
+
+    .container
+      // Quiz Wizard Card
+      #qz-wizard.qz-card(style=(initialResult ? "display: none;" : ""))
+        .qz-progress-head
+          span#qz-step-label.qz-step-pill Câu 1 / #{questions.length}
+          span#qz-percent-label.qz-percent-text 20%
+        .qz-progress-track
+          #qz-progress-fill.qz-progress-fill(style="width: 20%")
+
+        .qz-steps-wrap
+          each q, qIdx in questions
+            .qz-step-pane(
+              data-quiz-step=qIdx
+              data-question-key=q.key
+              style=(qIdx === 0 ? "" : "display: none;")
+            )
+              h2.qz-q-title #{q.title}
+              p.qz-q-subtitle #{q.subtitle}
+              .qz-options-grid
+                each opt in q.options
+                  button.qz-option-card(
+                    type="button"
+                    data-quiz-key=q.key
+                    data-quiz-value=opt.value
+                  )
+                    .qz-option-icon
+                      i(class=opt.icon)
+                    .qz-option-body
+                      strong.qz-option-label #{opt.label}
+                      span.qz-option-desc #{opt.desc}
+                    span.qz-option-check
+                      i.fa-solid.fa-check
+
+        .qz-wizard-foot
+          button#qz-prev-btn.qz-btn-ghost(type="button" disabled)
+            i.fa-solid.fa-arrow-left
+            span Quay lại
+          span(style="font-size: 12.5px; color: #78716C;") Chọn một đáp án để tiếp tục tự động
+
+      // Quiz Result Panel
+      #qz-result-panel(style=(initialResult ? "" : "display: none;"))
+
+  if initialResult
+    script#qz-initial-result(type="application/json") !{JSON.stringify(initialResult).replace(/</g, "\\u003c")}
+
+block scripts
+  script(src="/assets/js/quiz.js")
