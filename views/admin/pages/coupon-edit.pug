@@ -5,12 +5,12 @@ block main
 
   .section-8
       form(
-        action=`/${pathAdmin}/coupon/edit/${coupon.id}?_method=PATCH`
+        action=`/${pathAdmin}/coupon/edit/${coupon.id}`
         method="POST"
       )
         .inner-group
           label(class="inner-label" for="code") Mã giảm giá (Code)
-          input(type="text" id="code" name="code" value=coupon.code required)
+          input(type="text" id="code" name="code" value=coupon.code style="text-transform: uppercase;" required)
         
         .inner-group
           label(class="inner-label" for="type") Loại giảm giá
@@ -20,7 +20,7 @@ block main
             
         .inner-group
           label(class="inner-label" for="value") Mức giảm
-          input(type="number" id="value" name="value" value=coupon.value min="0" required)
+          input(type="number" id="value" name="value" value=coupon.value min="1" required)
           
         .inner-group
           label(class="inner-label" for="minOrderValue") Đơn hàng tối thiểu (đ)
@@ -28,7 +28,11 @@ block main
           
         .inner-group
           label(class="inner-label" for="quantity") Số lượng lượt dùng
-          input(type="number" id="quantity" name="quantity" value=coupon.quantity min="1")
+          input(type="number" id="quantity" name="quantity" value=coupon.quantity min="0")
+
+        .inner-group
+          label(class="inner-label" for="expireAt") Hạn sử dụng
+          input(type="date" id="expireAt" name="expireAt" value=coupon.expireAtFormat)
 
         .inner-group
           label(class="inner-label" for="status") Trạng thái

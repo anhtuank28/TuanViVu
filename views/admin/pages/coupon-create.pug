@@ -10,7 +10,7 @@ block main
       )
         .inner-group
           label(class="inner-label" for="code") Mã giảm giá (Code)
-          input(type="text" id="code" name="code" required)
+          input(type="text" id="code" name="code" placeholder="VD: SUMMER20" style="text-transform: uppercase;" required)
         
         .inner-group
           label(class="inner-label" for="type") Loại giảm giá
@@ -20,7 +20,7 @@ block main
             
         .inner-group
           label(class="inner-label" for="value") Mức giảm
-          input(type="number" id="value" name="value" min="0" required)
+          input(type="number" id="value" name="value" min="1" placeholder="VD: 10 (nếu %) hoặc 200000 (nếu đ)" required)
           
         .inner-group
           label(class="inner-label" for="minOrderValue") Đơn hàng tối thiểu (đ)

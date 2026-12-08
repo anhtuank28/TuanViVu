@@ -31,8 +31,9 @@ app.locals.pathAdmin = variableConfig.pathAdmin;
 //Tạo biến toàn cục trong các file backend
 global.pathAdmin=variableConfig.pathAdmin;
 
-//cho phép gửi data lên dạng json
+//cho phép gửi data lên dạng json và form urlencoded
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 //su dung cookie-parser
 app.use(cookieParser("abcqfsfsdsv"));

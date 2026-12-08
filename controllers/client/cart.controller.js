@@ -7,8 +7,13 @@ module.exports.cart = async (req, res) => {
   const coupons = await Coupon.find({
     status: "active",
     deleted: false,
-    quantity: { $gt: 0 }
-  });
+    quantity: { $gt: 0 },
+    $or: [
+      { expireAt: null },
+      { expireAt: { $exists: false } },
+      { expireAt: { $gte: new Date() } }
+    ]
+  }).sort({ createdAt: "desc" });
 
   res.render("client/pages/cart", {
     pageTitle: "Giỏ hàng",

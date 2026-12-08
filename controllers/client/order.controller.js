@@ -4,6 +4,7 @@ const Coupon = require("../../models/coupon.model");
 const variableHelper=require("../../config/variable");
 const generateHelper=require("../../helpers/generate.helper");
 const sortHelper=require("../../helpers/sort.helper");
+const couponHelper=require("../../helpers/coupon.helper");
 // Node v10.15.3
 const axios = require('axios').default; // npm install axios
 const CryptoJS = require('crypto-js'); // npm install crypto-js
@@ -70,28 +71,21 @@ module.exports.createOrder = async (req, res) => {
         req.body.discount = 0;
         
         if (req.body.couponCode) {
+            const normalizedCode = couponHelper.normalizeCouponCode(req.body.couponCode);
             const couponInfo = await Coupon.findOne({
-                code: req.body.couponCode,
+                code: normalizedCode,
                 status: "active",
                 deleted: false
             });
-            if (couponInfo && couponInfo.quantity > 0) {
-                if (req.body.subTotal >= couponInfo.minOrderValue) {
-                    if (couponInfo.type === "percent") {
-                        req.body.discount = (req.body.subTotal * couponInfo.value) / 100;
-                    } else {
-                        req.body.discount = couponInfo.value;
-                    }
-                    if (req.body.discount > req.body.subTotal) {
-                        req.body.discount = req.body.subTotal;
-                    }
-                    
-                    // Trừ số lượng coupon
-                    await Coupon.updateOne(
-                        { _id: couponInfo._id },
-                        { $inc: { quantity: -1 } }
-                    );
-                }
+            const evalRes = couponHelper.evaluateCouponDiscount(couponInfo, req.body.subTotal);
+            if (evalRes.valid) {
+                req.body.discount = evalRes.discount;
+                req.body.couponCode = normalizedCode;
+                // Trừ số lượng coupon
+                await Coupon.updateOne(
+                    { _id: couponInfo._id, quantity: { $gt: 0 } },
+                    { $inc: { quantity: -1 } }
+                );
             }
         }
         
@@ -380,42 +374,23 @@ module.exports.paymentVnPayResult=async(req,res)=>{
 module.exports.checkCoupon = async (req, res) => {
     try {
         const { code, totalOrder } = req.body;
+        const normalizedCode = couponHelper.normalizeCouponCode(code);
         
         const coupon = await Coupon.findOne({
-            code: code,
+            code: normalizedCode,
             status: "active",
             deleted: false
         });
 
-        if (!coupon) {
-            return res.json({ code: "error", message: "Mã giảm giá không tồn tại hoặc đã hết hạn!" });
+        const evalRes = couponHelper.evaluateCouponDiscount(coupon, totalOrder);
+        if (!evalRes.valid) {
+            return res.json({ code: "error", message: evalRes.message });
         }
-
-        if (coupon.quantity <= 0) {
-            return res.json({ code: "error", message: "Mã giảm giá đã hết lượt sử dụng!" });
-        }
-
-        if (coupon.expireAt && new Date(coupon.expireAt) < new Date()) {
-            return res.json({ code: "error", message: "Mã giảm giá đã hết hạn!" });
-        }
-
-        if (totalOrder < coupon.minOrderValue) {
-            return res.json({ code: "error", message: `Đơn hàng tối thiểu phải từ ${coupon.minOrderValue.toLocaleString("vi-VN")}đ` });
-        }
-
-        let discount = 0;
-        if (coupon.type === "percent") {
-            discount = (totalOrder * coupon.value) / 100;
-        } else {
-            discount = coupon.value;
-        }
-
-        if (discount > totalOrder) discount = totalOrder;
 
         return res.json({
             code: "success",
             message: "Áp dụng mã giảm giá thành công!",
-            discount: discount
+            discount: evalRes.discount
         });
     } catch (error) {
         console.error(error);
